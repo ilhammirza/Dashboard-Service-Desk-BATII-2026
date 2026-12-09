@@ -948,7 +948,9 @@ def get_mssql_workload_data(start_dt, end_dt):
                 "avgChatResp": avg_chat_resp,
                 "avgRating": f"{avg_rating:.2f}",
                 "ticketSLA": f"{float(row['sla_percentage'] or 0):.2f}",
-                "workload_score": f"{float(row['total_workload'] or 0):.2f}",
+                # "workload_score" TIDAK diisi di sini lagi (dulu dari total_workload = snapshot
+                # tiket open, definisi yang salah) - dihitung ulang dengan rumus tertimbang yang
+                # benar di Section 4B (ticket_done + chat_done*0.8 + shift_hours*0.3).
                 "duties": []
             }
         print(f"  [401] Ditemukan {len(agents_dict)} agent.")
@@ -1014,6 +1016,41 @@ def get_mssql_workload_data(start_dt, end_dt):
                 agents_dict[name]["chatOnProgress"] = int(row['total_on_progress'] or 0)
         print(f"  [404] Data performa chat diterapkan.")
 
+        # 4B. Workload Score - rumus tertimbang (dulu dikenal sbg "rumus Jasnita"):
+        #     ROUND(ticket_done + chat_done*0.8 + shift_hours*0.3, 1)
+        # PATCH 9 Des 2026: Sebelumnya "workload_score" (lihat Section 1 tabel 401) memakai
+        # "total_workload" = COUNT tiket yang sedang OPEN saat ini (snapshot live) - itu
+        # definisi yang SALAH untuk kartu "Workload" di halaman Workload Agents. Definisi
+        # yang benar adalah rumus tertimbang di atas, memakai jumlah tiket/chat yang SUDAH
+        # selesai (ticketResolved/chatCompleted, sudah terkumpul dari tabel 402-404 di atas)
+        # plus shift_hours dari tabel materialized [TOSCHAT].[PUSILKI_TOSCHAT_405B_SHIFT_AGENT]
+        # (SUM jam durasi shift per agent, dari TOSCHAT_SHIFT_DETAILS.time_start/time_end).
+        # Tabel 405B ini sempat berhenti dipakai saat migrasi duty ke 405C ("Hari Penugasan"),
+        # tapi job SSIS-nya tetap jalan (step terpisah di job PDE_BATII_TOSCHAT_DAILY), jadi
+        # datanya tetap ada dan valid untuk dipakai lagi di sini - validasi manual: agent
+        # BT006 shift_hours 22-24 jam/hari (konsisten dengan data mentah 405B yang dicek).
+        try:
+            cursor.execute("""
+                SELECT agent_name, SUM(shift_hours) AS total_shift_hours
+                FROM [TOSCHAT].[PUSILKI_TOSCHAT_405B_SHIFT_AGENT]
+                WHERE created_date >= %s AND created_date <= %s
+                GROUP BY agent_name
+            """, (query_start_str, query_end_str))
+            shift_hours_map = {str(row['agent_name']).strip(): float(row['total_shift_hours'] or 0)
+                               for row in cursor.fetchall()}
+            print(f"  [405B] Data shift_hours untuk Workload Score diterapkan.")
+        except Exception as e_shift:
+            print(f"  [405B] Query shift_hours gagal, Workload Score pakai shift_hours=0 untuk run ini: {e_shift}")
+            shift_hours_map = {}
+            LAST_MSSQL_WORKLOAD_ERROR = f"[Workload Score saja, bagian lain tetap jalan] {e_shift}"
+
+        for name, data in agents_dict.items():
+            ticket_count = data.get("ticketResolved", 0) or 0
+            chat_count = data.get("chatCompleted", 0) or 0
+            shift_hours = shift_hours_map.get(name, 0.0)
+            data["workload_score"] = f"{round(ticket_count + chat_count * 0.8 + shift_hours * 0.3, 1):.1f}"
+        print(f"  [WORKLOAD SCORE] Rumus tertimbang (ticket + chat*0.8 + shift_hours*0.3) diterapkan.")
+
         # 5. "Komposisi Beban Kerja" - Hari Penugasan dari jadwal piket.
         # PATCH 8 Des 2026 (revisi ke-3): tabel 405/405B dibuang, diganti tabel materialized
         # baru [TOSCHAT].[PUSILKI_TOSCHAT_405C_HARI_PENUGASAN] (lihat sql/02_table_datamart_...).
@@ -1074,44 +1111,30 @@ def get_mssql_workload_data(start_dt, end_dt):
             LAST_MSSQL_WORKLOAD_ERROR = f"[Komposisi Beban Kerja saja, bagian lain tetap jalan] {e_duty}"
 
         # 5B. Distribusi Rating (bintang 1-5) untuk Performa Tiket/Chat.
-        # PATCH 8 Des 2026: sebelumnya ticketRating/chatRating SELALU [0,0,0,0,0] -
+        # PATCH 8 Des 2026: ticketRating/chatRating sebelumnya SELALU [0,0,0,0,0] -
         # tidak pernah diisi dari query manapun (lihat laporan "data terkait feedback
-        # tidak muncul"). Sumber datanya adalah kolom csat di tabel RAW (BUKAN
-        # materialized) {MSSQL_RAW_PREFIX}.[TOSCHAT_CONVERSATIONS_2026], diambil dari
-        # percakapan TERAKHIR per ticket_id (ROW_NUMBER partition by ticket_id order by
-        # created_at DESC) - pola queri sama persis dengan yang dipakai tabel materialized
-        # 401 (PUSILKI_TOSCHAT_401_RANKING_AGENT_VW) untuk avg_rating/rating_sum/rating_count,
-        # supaya konsisten dengan avgRating yang sudah tampil benar. csat bernilai 1-5;
-        # ticket_source = 'webchat' -> chatRating, selain itu -> ticketRating. Divalidasi
-        # manual utk agent BT116 (id=187) sebelum diterapkan di sini.
+        # tidak muncul").
+        # PATCH 9 Des 2026 (revisi ke-2): percobaan pertama query LANGSUNG ke tabel RAW
+        # {MSSQL_RAW_PREFIX}.[TOSCHAT_CONVERSATIONS_2026] GAGAL di produksi - "Invalid
+        # object name" (sama persis kasus TOSCHAT_MAP_USER_SHIFTS/405C dulu: tabel raw ini
+        # tidak terjangkau dari koneksi datamart). Solusinya sama seperti 405C: dibuat view
+        # sumber BATII.PUSILKI_TOSCHAT_406_DISTRIBUSI_RATING_VW (lihat
+        # sql/01_view_source_...) + tabel materialized baru
+        # [TOSCHAT].[PUSILKI_TOSCHAT_406_DISTRIBUSI_RATING] (lihat sql/02_table_datamart_...),
+        # diisi SSIS. app.py sekarang query tabel materialized itu, BUKAN raw table lagi.
+        # Logika kategorisasi (csat dari percakapan terakhir per ticket, bintang 1-5,
+        # ticket_source='webchat' -> Chat) sekarang ada di VIEW SUMBER - lihat file SQL-nya.
         #
-        # Dibungkus try/except SENDIRI seperti section 405C di atas: tabel sumber ini ada
-        # di server/skema RAW (BATII), bukan di datamart [TOSCHAT] tempat tabel 401-405
-        # berada, jadi koneksi yang sama belum tentu bisa menjangkaunya (sama seperti kasus
-        # TOSCHAT_MAP_USER_SHIFTS sebelumnya). Kalau gagal, ticketRating/chatRating tetap
-        # [0,0,0,0,0] (default section 6 di bawah) - bagian lain tidak terdampak.
+        # CATATAN: sebelum job SSIS utk tabel ini dibuat & dijalankan minimal sekali, query
+        # di bawah akan gagal "Invalid object name" (tabelnya belum ada). Dibungkus
+        # try/except SENDIRI (pola sama seperti 405C) supaya kalau gagal, cuma distribusi
+        # rating yang kosong ([0,0,0,0,0]) - bagian lain tetap tampil normal.
         try:
-            cursor.execute(f"""
-                WITH LATEST_CONVERSATION AS (
-                    SELECT c.ticket_id, c.csat,
-                           ROW_NUMBER() OVER (PARTITION BY c.ticket_id ORDER BY c.created_at DESC, c.id DESC) AS rn
-                    FROM {MSSQL_RAW_PREFIX}.[TOSCHAT_CONVERSATIONS_2026] c
-                )
-                SELECT
-                    COALESCE(NULLIF(u.fullname, ''), NULLIF(u.name, ''), u.username) AS agent_name,
-                    t.ticket_source,
-                    TRY_CAST(lc.csat AS INT) AS bintang,
-                    COUNT(*) AS jumlah
-                FROM {MSSQL_RAW_PREFIX}.[TOSCHAT_TICKETS_2026] t
-                INNER JOIN {MSSQL_RAW_PREFIX}.[TOSCHAT_USERS] u
-                    ON u.id = t.assigned_to AND u.role = 'AG' AND u.id NOT IN (46)
-                LEFT JOIN LATEST_CONVERSATION lc
-                    ON lc.ticket_id = t.ticket_id AND lc.rn = 1
-                WHERE t.brand_id = 4
-                  AND t.created_at >= %s AND t.created_at <= %s
-                  AND TRY_CAST(lc.csat AS INT) BETWEEN 1 AND 5
-                GROUP BY COALESCE(NULLIF(u.fullname, ''), NULLIF(u.name, ''), u.username),
-                         t.ticket_source, TRY_CAST(lc.csat AS INT)
+            cursor.execute("""
+                SELECT agent_name, jenis, bintang, SUM(jumlah) AS jumlah
+                FROM [TOSCHAT].[PUSILKI_TOSCHAT_406_DISTRIBUSI_RATING]
+                WHERE created_date >= %s AND created_date <= %s
+                GROUP BY agent_name, jenis, bintang
             """, (query_start_str, query_end_str))
 
             for row in cursor.fetchall():
@@ -1120,13 +1143,13 @@ def get_mssql_workload_data(start_dt, end_dt):
                     bintang = int(row['bintang'] or 0)
                     jumlah = int(row['jumlah'] or 0)
                     if 1 <= bintang <= 5:
-                        key = "chatRating" if row['ticket_source'] == 'webchat' else "ticketRating"
+                        key = "chatRating" if row['jenis'] == 'Chat' else "ticketRating"
                         if key not in agents_dict[name]:
                             agents_dict[name][key] = [0, 0, 0, 0, 0]
                         agents_dict[name][key][bintang - 1] += jumlah
-            print(f"  [RATING] Distribusi bintang Tiket/Chat diterapkan.")
+            print(f"  [406] Distribusi bintang Tiket/Chat diterapkan.")
         except Exception as e_rating:
-            print(f"  [RATING] Query gagal, distribusi bintang dilewati untuk run ini: {e_rating}")
+            print(f"  [406] Query gagal, distribusi bintang dilewati untuk run ini: {e_rating}")
             LAST_MSSQL_WORKLOAD_ERROR = f"[Distribusi Rating saja, bagian lain tetap jalan] {e_rating}"
 
         # 6. Finalisasi & Logging Sample

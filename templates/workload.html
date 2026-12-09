@@ -7,6 +7,7 @@
   :root {
     --active-bg: #eff6ff; --highlight: #dbeafe;
     --duty-ticket: #4F46E5; --duty-chat: #10B981; --duty-shift: #F59E0B;
+    --duty-shift1: #F59E0B; --duty-shift2: #8B5CF6;
     --sla-met: #10b981; --sla-breach: #ef4444; --l1: #3b82f6; --l2: #8b5cf6; --l3: #ec4899;
     --star-empty: #cbd5e1; --star-filled: #fbbf24;
     --chart-assigned: #2563eb; --chart-resolved: #10b981; --chart-progress: #f59e0b;
@@ -239,7 +240,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2;
   }
 
-  /* ✨ PERUBAHAN: Container chart workload agar proporsional dengan SLA chart */
   .workload-chart-container {
     flex: 1;
     display: flex;
@@ -256,10 +256,9 @@
     width: 100%;
     max-width: 360px;
     aspect-ratio: 1 / 1;
-    max-height: 360px; /* Membatasi tinggi agar setara dengan SLA chart */
+    max-height: 360px;
   }
 
-  /* ✨ PERUBAHAN: Legend tidak intrusive di bawah chart */
   .workload-legend-bottom {
     display: flex;
     justify-content: center;
@@ -319,15 +318,24 @@
   .kpi-tag.resolved strong { color: var(--chart-resolved); }
   .kpi-tag.progress strong { color: var(--chart-progress); }
 
-  .perf-charts-row { display: flex; gap: 0.3rem; flex: 1; min-height: 0; }
-  .chart-col.main { flex: 2; display: flex; flex-direction: column; min-height: 0; }
-  .chart-col.main .chart-wrap { flex: 1; }
-  .chart-col.small { flex: 1; display: flex; flex-direction: column; gap: 0.3rem; min-height: 0; }
-  .chart-col.small .chart-wrap { flex: 1; min-height: 0; }
-
-  .chat-charts-row { display: flex; flex-direction: row; gap: 0.3rem; flex: 1; min-height: 0; }
-  .chat-charts-row .chart-col { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .chat-charts-row .chart-wrap { flex: 1; min-height: 0; }
+  /* ✨ PERBAIKAN: Struktur chart yang disamakan untuk Performa Tiket & Chat */
+  .perf-charts-row { 
+    display: flex; 
+    flex-direction: row; 
+    gap: 0.3rem; 
+    flex: 1; 
+    min-height: 0; 
+  }
+  .perf-charts-row .chart-col { 
+    flex: 1; 
+    display: flex; 
+    flex-direction: column; 
+    min-height: 0; 
+  }
+  .perf-charts-row .chart-wrap { 
+    flex: 1; 
+    min-height: 0; 
+  }
 
   .donut-center {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -422,23 +430,21 @@
     <div class="rapport-stats" id="rapport-stats">
       <div class="stat-box"><span>Chat Done</span><strong id="r-chat">0</strong></div>
       <div class="stat-box"><span>Tiket Done</span><strong id="r-ticket">0</strong></div>
-      <div class="stat-box"><span>Workload</span><strong id="r-workload">0.0</strong></div>
+      <div class="stat-box"><span>Workload</span><strong id="r-workload">0.00</strong></div>
       <div class="stat-box"><span>Duty</span><strong id="r-duty-count">0</strong></div>
     </div>
 
     <h3>Komposisi Beban Kerja</h3>
-    <!-- ✨ PERUBAHAN: Layout chart dan legend yang proporsional -->
     <div class="workload-chart-container">
       <div class="workload-chart-wrapper">
         <canvas id="workload-chart"></canvas>
         <div class="donut-center" id="workload-center">
-          <span class="value">0.0</span>
+          <span class="value">0</span>
           <span class="label">Total</span>
         </div>
         <div class="empty-duties-notice" id="workload-empty-notice">Data piket belum tersedia</div>
       </div>
       
-      <!-- Legend yang elegan dan tidak intrusive -->
       <div class="workload-legend-bottom">
         <div class="legend-item">
           <span class="legend-dot" style="background: var(--duty-ticket);"></span>
@@ -449,36 +455,33 @@
           <span>Piket Chat</span>
         </div>
         <div class="legend-item">
-          <span class="legend-dot" style="background: var(--duty-shift);"></span>
-          <span>Piket Shift</span>
+          <span class="legend-dot" style="background: var(--duty-shift1);"></span>
+          <span>Shift 1</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background: var(--duty-shift2);"></span>
+          <span>Shift 2</span>
         </div>
       </div>
     </div>
   </section>
 
   <div class="details-col">
+    <!-- ✨ PERFORMA TIKET: Struktur disamakan dengan Performa Chat -->
     <section class="card">
       <h2>🎫 Performa Tiket</h2>
       <div class="kpi-row" id="ticket-kpi"></div>
       <div class="perf-charts-row">
-        <div class="chart-col main">
-          <h3>⏱️ SLA Response</h3>
-          <div class="chart-wrap">
-            <canvas id="ticket-sla-chart"></canvas>
-            <div class="donut-center" id="ticket-sla-center">
-              <span class="value">0%</span>
-              <span class="label">SLA Fulfilled</span>
-            </div>
-          </div>
-        </div>
-        <div class="chart-col.small">
+        <div class="chart-col">
           <div class="chart-wrap">
             <canvas id="ticket-fb-chart"></canvas>
             <div class="donut-center" id="ticket-fb-center">
-              <span class="value">0.0</span>
+              <span class="value">0.00</span>
             </div>
           </div>
-          <div class="donut-stars" id="ticket-stars" style="margin-top:0.3rem; margin-bottom:0.3rem;"></div>
+          <div class="donut-stars" id="ticket-stars" style="margin-top:0.3rem; margin-bottom:0;"></div>
+        </div>
+        <div class="chart-col">
           <div class="chart-wrap">
             <canvas id="ticket-dist-chart"></canvas>
             <div class="donut-center" id="ticket-dist-center">
@@ -486,7 +489,7 @@
               <span class="label">Resolved</span>
             </div>
           </div>
-          <div class="mini-legend">
+          <div class="mini-legend" style="margin-top:0.2rem;">
             <div class="legend-item"><span class="legend-dot" style="background:var(--chart-assigned)"></span>Assigned</div>
             <div class="legend-item"><span class="legend-dot" style="background:var(--chart-resolved)"></span>Resolved</div>
             <div class="legend-item"><span class="legend-dot" style="background:var(--chart-progress)"></span>On Progress</div>
@@ -495,15 +498,16 @@
       </div>
     </section>
 
+    <!-- ✨ PERFORMA CHAT: Struktur sama persis dengan Performa Tiket -->
     <section class="card">
       <h2>💬 Performa Chat</h2>
       <div class="kpi-row" id="chat-kpi"></div>
-      <div class="chat-charts-row">
+      <div class="perf-charts-row">
         <div class="chart-col">
           <div class="chart-wrap">
             <canvas id="chat-fb-chart"></canvas>
             <div class="donut-center" id="chat-fb-center">
-              <span class="value">0.0</span>
+              <span class="value">0.00</span>
             </div>
           </div>
           <div class="donut-stars" id="chat-stars" style="margin-top:0.3rem; margin-bottom:0;"></div>
@@ -529,10 +533,22 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
 <script>
+  if (typeof ChartDataLabels !== 'undefined') {
+    Chart.register(ChartDataLabels);
+  }
+
   // === HELPER FUNCTIONS ===
-  
-  // ✨ FUNGSI BARU: Khusus untuk angka yang HARUS punya 2 desimal (Rating, SLA, Workload)
+  function resolveCssColor(colorStr) {
+    if (!colorStr) return '#cbd5e1';
+    const match = /^var\((--[\w-]+)\)$/.exec(String(colorStr).trim());
+    if (!match) return colorStr;
+    const resolved = getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim();
+    return resolved || '#cbd5e1';
+  }
+
   function formatDecimal(val) {
     if (val === undefined || val === null || val === '') return '0,00';
     const num = Number(val);
@@ -540,27 +556,19 @@
     return num.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  // Fungsi untuk angka BULAT (Jumlah tiket, dll)
   function formatID(val) {
     if (val === undefined || val === null || isNaN(val)) return '0';
     return Number(val).toLocaleString('id-ID', { maximumFractionDigits: 0 });
   }
 
-  // ✨ FUNGSI BARU: Konversi detik ke format "Xm Ys" (menit dan detik)
   function formatSecondsToMinutes(seconds) {
     if (seconds === undefined || seconds === null || seconds === '') return '0s';
     const num = Number(seconds);
     if (isNaN(num) || num < 0) return '0s';
-    
     const totalSeconds = Math.round(num);
     const minutes = Math.floor(totalSeconds / 60);
     const secs = totalSeconds % 60;
-    
-    if (minutes === 0) {
-      return `${secs}s`;
-    } else {
-      return `${minutes}m ${secs}s`;
-    }
+    return minutes === 0 ? `${secs}s` : `${minutes}m ${secs}s`;
   }
 
   function calcRatingAvg(rating) {
@@ -593,19 +601,15 @@
       if(type === 'rating') { 
         const n = parseFloat(value); 
         el.classList.add(n>=4?'good':n>=3?'warn':'bad'); 
-      }
-      else if(type === 'sla' || type === 'percent') { 
+      } else if(type === 'sla' || type === 'percent') { 
         const n = parseFloat(value); 
         el.classList.add(n>=90?'good':n>=75?'warn':'bad'); 
-      }
-      else if (type === 'workload') {
+      } else {
         el.classList.add('neutral');
       }
-      else el.classList.add('neutral');
     }
   }
 
-  // === THEME ===
   function applyThemeColors() {
     const isDark = document.documentElement.dataset.theme === 'dark';
     const muted = isDark ? '#94a3b8' : '#64748b';
@@ -625,7 +629,6 @@
   const themeObserver = new MutationObserver(() => { applyThemeColors(); });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  // === STATE ===
   let agents = [], selectedAgentId = 0, sortCriteria = 'ticket', charts = {};
   let searchQuery = '', searchIndex = 0, searchMatches = [];
 
@@ -634,11 +637,9 @@
     const endDateEl = document.getElementById('end-date');
     const start = startDateEl ? startDateEl.value : '';
     const end = endDateEl ? endDateEl.value : '';
-
     try {
       const response = await fetch(`/api/workload-data?start=${start}&end=${end}`);
       if (!response.ok) throw new Error('Gagal mengambil data workload');
-
       const result = await response.json();
       return result.agents || [];
     } catch (error) {
@@ -651,12 +652,10 @@
   function updatePeriodSummary() {
     const totalTicket = agents.reduce((sum, a) => sum + (a.ticketAssigned || 0), 0);
     const totalChat = agents.reduce((sum, a) => sum + (a.chatAssigned || 0), 0);
-    
     document.getElementById('period-total-ticket').textContent = formatID(totalTicket);
     document.getElementById('period-total-chat').textContent = formatID(totalChat);
   }
 
-  // === RENDER FUNCTIONS ===
   function renderRanking() {
     const sorted = [...agents].sort((a, b) => {
       if (sortCriteria === 'chat') return (b.chatCompleted || 0) - (a.chatCompleted || 0);
@@ -684,10 +683,8 @@
       const rankClass = idx < 3 ? `rank-${idx+1}` : '', activeClass = a.id === selectedAgentId ? 'active-agent' : '';
       let cells = [`<td><span class="rank-badge ${rankClass}">${idx+1}</span></td>`, `<td title="${a.name}">${a.name}</td>`];
 
-      // ✨ PERUBAHAN: Gunakan formatSecondsToMinutes untuk avgChatResp
       if(sortCriteria === 'chat') cells.push(`<td>${formatID(a.chatCompleted || 0)}</td><td>${formatSecondsToMinutes(a.avgChatResp || 0)}</td>`);
       else if(sortCriteria === 'ticket') cells.push(`<td>${formatID(a.ticketResolved || 0)}</td><td>${formatDecimal(a.avgTicketResp || 0)}m</td>`);
-      // ✨ PERUBAHAN: avgChatResp dalam format Xm Ys, avgTicketResp tetap dalam menit
       else if(sortCriteria === 'resp') cells.push(`<td>${formatSecondsToMinutes(a.avgChatResp || 0)}</td><td>${formatDecimal(a.avgTicketResp || 0)}m</td>`);
       else if(sortCriteria === 'rating') {
         const r = parseFloat(a.avgRating || 0);
@@ -709,7 +706,6 @@
 
   function updateSelectedAgentBanner(agent) {
     if (!agent) return;
-
     const sorted = [...agents].sort((a, b) => {
       if (sortCriteria === 'chat') return (b.chatCompleted || 0) - (a.chatCompleted || 0);
       if (sortCriteria === 'ticket') return (b.ticketResolved || 0) - (a.ticketResolved || 0);
@@ -720,30 +716,22 @@
       return 0;
     });
     const rank = sorted.findIndex(a => a.id === agent.id) + 1;
-
     const rankEl = document.getElementById('sa-rank');
-    const nameEl = document.getElementById('sa-name');
-
     rankEl.textContent = rank;
     rankEl.className = 'selected-agent-rank';
     if (rank === 1) rankEl.classList.add('gold');
     else if (rank === 2) rankEl.classList.add('silver');
     else if (rank === 3) rankEl.classList.add('bronze');
-
-    nameEl.textContent = agent.name;
+    document.getElementById('sa-name').textContent = agent.name;
   }
 
   function renderRapport(agent) {
     if (!agent) return;
-    
     updateSelectedAgentBanner(agent);
 
     document.getElementById('r-chat').textContent = formatID(agent.chatCompleted || 0);
     document.getElementById('r-ticket').textContent = formatID(agent.ticketResolved || 0);
     document.getElementById('r-workload').textContent = formatDecimal(agent.workload || 0);
-    
-    const dutyCount = agent.duties && agent.duties.length > 0 ? agent.duties.length : 0;
-    document.getElementById('r-duty-count').textContent = dutyCount;
 
     const catEmptyNotice = document.getElementById('cat-empty-notice');
     const workloadEmptyNotice = document.getElementById('workload-empty-notice');
@@ -751,34 +739,36 @@
     if (charts.workload && agent.duties && agent.duties.length > 0) {
       const labels = agent.duties.map(d => d.name);
       const values = agent.duties.map(d => d.value);
-      const colors = agent.duties.map(d => d.color || '#cbd5e1');
-      
+      const colors = agent.duties.map(d => resolveCssColor(d.color));
+
       charts.workload.data.labels = labels;
       charts.workload.data.datasets[0].data = values;
       charts.workload.data.datasets[0].backgroundColor = colors;
       charts.workload.update();
       
-      const totalDuty = values.reduce((a, b) => a + b, 0);
-      updateDonutCenter('workload-center', formatDecimal(totalDuty), false, 'workload');
+      const totalDutyDays = values.reduce((a, b) => a + b, 0);
+      document.getElementById('r-duty-count').textContent = formatID(totalDutyDays);
+      updateDonutCenter('workload-center', formatID(totalDutyDays), false, 'workload');
       
       if (workloadEmptyNotice) workloadEmptyNotice.style.display = 'none';
     } else {
+      document.getElementById('r-duty-count').textContent = '0';
       if (charts.workload) {
         charts.workload.data.labels = ['🎫 Tiket', '💬 Chat', '🔄 Shift'];
         charts.workload.data.datasets[0].data = [0, 0, 0];
         charts.workload.data.datasets[0].backgroundColor = ['#cbd5e1', '#cbd5e1', '#cbd5e1'];
         charts.workload.update();
-        updateDonutCenter('workload-center', '0,00', false, 'workload');
+        updateDonutCenter('workload-center', '0', false, 'workload');
       }
       if (workloadEmptyNotice) workloadEmptyNotice.style.display = 'block';
     }
 
     if (charts.workloadCat) {
       if (agent.duties && agent.duties.length > 0) {
-        const ticketDuty = agent.duties.filter(d => d.color === 'var(--duty-ticket)').reduce((sum, d) => sum + d.value, 0);
-        const chatDuty = agent.duties.filter(d => d.color === 'var(--duty-chat)').reduce((sum, d) => sum + d.value, 0);
-        const shiftDuty = agent.duties.filter(d => d.color === 'var(--duty-shift)').reduce((sum, d) => sum + d.value, 0);
-        
+        const ticketDuty = agent.duties.filter(d => d.name === 'Piket Tiket').reduce((sum, d) => sum + d.value, 0);
+        const chatDuty = agent.duties.filter(d => d.name === 'Piket Chat').reduce((sum, d) => sum + d.value, 0);
+        const shiftDuty = agent.duties.filter(d => d.name === 'Shift 1' || d.name === 'Shift 2').reduce((sum, d) => sum + d.value, 0);
+
         charts.workloadCat.data.labels = ['🎫 Tiket', '💬 Chat', '🔄 Shift'];
         charts.workloadCat.data.datasets[0].data = [ticketDuty, chatDuty, shiftDuty];
         charts.workloadCat.data.datasets[0].backgroundColor = ['#4F46E5', '#10B981', '#F59E0B'];
@@ -789,7 +779,6 @@
         charts.workloadCat.data.labels = ['🎫 Tiket', '💬 Chat', '🔄 Shift'];
         charts.workloadCat.data.datasets[0].data = [0, 0, 0];
         charts.workloadCat.update();
-        
         if (catEmptyNotice) catEmptyNotice.style.display = 'block';
       }
     }
@@ -798,6 +787,7 @@
   function renderDetails(agent) {
     if (!agent) return;
     
+    // Performa Tiket
     document.getElementById('ticket-kpi').innerHTML = `
       <div class="kpi-tag assigned"><span>Assigned</span><strong>${formatID(agent.ticketAssigned || 0)}</strong></div>
       <div class="kpi-tag resolved"><span>Resolved</span><strong>${formatID(agent.ticketResolved || 0)}</strong></div>
@@ -806,25 +796,21 @@
 
     if(charts.ticketDist) {
       const s = getComputedStyle(document.documentElement);
-      const colors = [
-        s.getPropertyValue('--chart-assigned').trim(),
-        s.getPropertyValue('--chart-resolved').trim(),
-        s.getPropertyValue('--chart-progress').trim()
-      ];
-      charts.ticketDist.data.datasets[0].data = [
-        agent.ticketAssigned || 0, 
-        agent.ticketResolved || 0, 
-        agent.ticketOnProgress || 0
-      ];
+      const colors = [s.getPropertyValue('--chart-assigned').trim(), s.getPropertyValue('--chart-resolved').trim(), s.getPropertyValue('--chart-progress').trim()];
+      charts.ticketDist.data.datasets[0].data = [agent.ticketAssigned || 0, agent.ticketResolved || 0, agent.ticketOnProgress || 0];
       charts.ticketDist.data.datasets[0].backgroundColor = colors;
       charts.ticketDist.update();
-
-      const resolvedPct = (agent.ticketAssigned || 0) > 0 
-        ? (((agent.ticketResolved || 0) / agent.ticketAssigned) * 100).toFixed(1) 
-        : 0;
+      const resolvedPct = (agent.ticketAssigned || 0) > 0 ? (((agent.ticketResolved || 0) / agent.ticketAssigned) * 100).toFixed(1) : 0;
       updateDonutCenter('ticket-dist-center', resolvedPct, true, 'percent');
     }
 
+    const ticketRating = agent.ticketRating || [0,0,0,0,0];
+    const ticketAvg = calcRatingAvg(ticketRating);
+    renderStars('ticket-stars', parseFloat(ticketAvg));
+    updateDonutCenter('ticket-fb-center', ticketAvg, false, 'rating');
+    if(charts.ticketFb) { charts.ticketFb.data.datasets[0].data = ticketRating; charts.ticketFb.update(); }
+
+    // Performa Chat
     document.getElementById('chat-kpi').innerHTML = `
       <div class="kpi-tag assigned"><span>Assigned</span><strong>${formatID(agent.chatAssigned || 0)}</strong></div>
       <div class="kpi-tag resolved"><span>Completed</span><strong>${formatID(agent.chatCompleted || 0)}</strong></div>
@@ -833,52 +819,21 @@
 
     if(charts.chatDist) {
       const s = getComputedStyle(document.documentElement);
-      const colors = [
-        s.getPropertyValue('--chart-assigned').trim(),
-        s.getPropertyValue('--chart-resolved').trim(),
-        s.getPropertyValue('--chart-progress').trim()
-      ];
-      charts.chatDist.data.datasets[0].data = [
-        agent.chatAssigned || 0, 
-        agent.chatCompleted || 0, 
-        agent.chatOnProgress || 0
-      ];
+      const colors = [s.getPropertyValue('--chart-assigned').trim(), s.getPropertyValue('--chart-resolved').trim(), s.getPropertyValue('--chart-progress').trim()];
+      charts.chatDist.data.datasets[0].data = [agent.chatAssigned || 0, agent.chatCompleted || 0, agent.chatOnProgress || 0];
       charts.chatDist.data.datasets[0].backgroundColor = colors;
       charts.chatDist.update();
-
-      const completedPct = (agent.chatAssigned || 0) > 0 
-        ? (((agent.chatCompleted || 0) / agent.chatAssigned) * 100).toFixed(1) 
-        : 0;
+      const completedPct = (agent.chatAssigned || 0) > 0 ? (((agent.chatCompleted || 0) / agent.chatAssigned) * 100).toFixed(1) : 0;
       updateDonutCenter('chat-dist-center', completedPct, true, 'percent');
-    }
-
-    if(charts.ticketSla) {
-      const slaVal = parseFloat(agent.ticketSLA || 0);
-      charts.ticketSla.data.datasets[0].data = [slaVal, 100 - slaVal];
-      charts.ticketSla.update();
-      updateDonutCenter('ticket-sla-center', slaVal.toFixed(1), true, 'sla');
-    }
-
-    const ticketRating = agent.ticketRating || [0,0,0,0,0];
-    const ticketAvg = calcRatingAvg(ticketRating);
-    renderStars('ticket-stars', parseFloat(ticketAvg));
-    updateDonutCenter('ticket-fb-center', ticketAvg, false, 'rating');
-    if(charts.ticketFb) { 
-      charts.ticketFb.data.datasets[0].data = ticketRating; 
-      charts.ticketFb.update(); 
     }
 
     const chatRating = agent.chatRating || [0,0,0,0,0];
     const chatAvg = calcRatingAvg(chatRating);
     renderStars('chat-stars', parseFloat(chatAvg));
     updateDonutCenter('chat-fb-center', chatAvg, false, 'rating');
-    if(charts.chatFb) { 
-      charts.chatFb.data.datasets[0].data = chatRating; 
-      charts.chatFb.update(); 
-    }
+    if(charts.chatFb) { charts.chatFb.data.datasets[0].data = chatRating; charts.chatFb.update(); }
   }
 
-  // === SEARCH ===
   function handleSearch(cycle = false) {
     const input = document.getElementById('agent-search'), info = document.getElementById('match-info');
     searchQuery = input.value.trim().toLowerCase();
@@ -894,39 +849,22 @@
     renderDetails(agent);
   }
 
-  // === TOOLTIP & CHART CONFIGURATIONS ===
   const tooltipStyle = {
-    backgroundColor: 'rgba(15, 23, 42, 0.95)',
-    titleColor: '#fff',
-    bodyColor: '#fff',
-    borderColor: 'rgba(255,255,255,0.2)',
-    borderWidth: 1,
-    padding: 10,
-    cornerRadius: 6,
-    titleFont: { size: 13, weight: 'bold' },
-    bodyFont: { size: 12 },
-    displayColors: true,
-    boxPadding: 4
+    backgroundColor: 'rgba(15, 23, 42, 0.95)', titleColor: '#fff', bodyColor: '#fff',
+    borderColor: 'rgba(255,255,255,0.2)', borderWidth: 1, padding: 10, cornerRadius: 6,
+    titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, displayColors: true, boxPadding: 4
   };
 
   const donutDef = {
     responsive: true, maintainAspectRatio: false, cutout: '65%',
     plugins: {
       legend: { position: 'bottom', labels: { boxWidth: 10, padding: 5, font: {size: 10} } },
+      datalabels: { display: false },
       tooltip: {
         ...tooltipStyle,
         callbacks: {
-          title: (items) => {
-            if (!items.length) return '';
-            const total = items[0].dataset.data.reduce((a, b) => a + b, 0);
-            return `📊 Total: ${formatID(total)}`;
-          },
-          label: (ctx) => {
-            const value = ctx.parsed;
-            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-            return ` ${ctx.label}: ${formatID(value)} (${pct}%)`;
-          }
+          title: (items) => { if (!items.length) return ''; const total = items[0].dataset.data.reduce((a, b) => a + b, 0); return `📊 Total: ${formatID(total)}`; },
+          label: (ctx) => { const value = ctx.parsed; const total = ctx.dataset.data.reduce((a, b) => a + b, 0); const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0; return ` ${ctx.label}: ${formatID(value)} (${pct}%)`; }
         }
       }
     }
@@ -936,36 +874,23 @@
     responsive: true, maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
+      datalabels: { display: false },
       tooltip: {
         ...tooltipStyle,
         callbacks: {
-          title: (items) => {
-            if (!items.length) return '';
-            const total = items[0].dataset.data.reduce((a, b) => a + b, 0);
-            return `📊 Total: ${formatID(total)}`;
-          },
-          label: (ctx) => {
-            const value = ctx.parsed.x !== null && ctx.parsed.x !== undefined ? ctx.parsed.x : (ctx.parsed.y || 0);
-            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-            return ` ${ctx.label}: ${formatID(value)} (${pct}%)`;
-          }
+          title: (items) => { if (!items.length) return ''; const total = items[0].dataset.data.reduce((a, b) => a + b, 0); return `📊 Total: ${formatID(total)}`; },
+          label: (ctx) => { const value = ctx.parsed.x !== null && ctx.parsed.x !== undefined ? ctx.parsed.x : (ctx.parsed.y || 0); const total = ctx.dataset.data.reduce((a, b) => a + b, 0); const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0; return ` ${ctx.label}: ${formatID(value)} (${pct}%)`; }
         }
       }
     },
     scales: {
-      x: { 
-        grid: { display: false }, 
-        ticks: { font: {size: 10}, maxRotation: 0, callback: (val) => formatID(val) } 
-      },
-      y: { 
-        grid: {}, 
-        ticks: { font: {size: 11, weight: '600'}, beginAtZero: true }
-      }
+      x: { grid: { display: false }, ticks: { font: {size: 10}, maxRotation: 0, callback: (val) => formatID(val) } },
+      y: { grid: {}, ticks: { font: {size: 11, weight: '600'}, beginAtZero: true } }
     }
   };
 
   function initCharts() {
+    // Chart Distribusi Penugasan (dengan datalabels putih)
     charts.workloadCat = new Chart(document.getElementById('workload-category-chart'), {
       type: 'bar',
       data: {
@@ -976,88 +901,98 @@
         ...barDef, 
         indexAxis: 'y',
         scales: {
-          x: { 
-            beginAtZero: true,
-            grid: { display: false }, 
-            ticks: { font: {size: 10}, callback: (val) => formatID(val) } 
-          },
-          y: { 
-            ticks: { font: {size: 11, weight: '600'} }
+          x: { beginAtZero: true, grid: { display: false }, ticks: { font: {size: 10}, callback: (val) => formatID(val) } },
+          y: { ticks: { font: {size: 11, weight: '600'} } }
+        },
+        plugins: {
+          ...barDef.plugins,
+          datalabels: {
+            color: '#ffffff',
+            font: { weight: 'bold', size: 11 },
+            formatter: (value) => value > 0 ? formatID(value) : '',
+            anchor: 'center',
+            align: 'center'
           }
         }
       }
     });
     
+    // Chart Komposisi Beban Kerja (dengan datalabels + tooltip)
     charts.workload = new Chart(document.getElementById('workload-chart'), {
       type: 'doughnut',
-      data: {
-        labels: ['🎫 Tiket', '💬 Chat', '🔄 Shift'],
-        datasets: [{ 
-          data: [1, 1, 1], 
-          backgroundColor: ['#cbd5e1', '#cbd5e1', '#cbd5e1'], 
-          borderWidth: 0 
-        }]
-      },
+      data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderWidth: 0 }] },
       options: { 
         responsive: true, 
         maintainAspectRatio: false, 
         cutout: '65%',
         plugins: {
           legend: { display: false },
-          tooltip: { enabled: false }
+          tooltip: {
+            enabled: true,
+            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+            titleColor: '#fff',
+            bodyColor: '#fff',
+            borderColor: 'rgba(255,255,255,0.2)',
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 6,
+            callbacks: {
+              label: function(context) {
+                const label = context.label || '';
+                const value = context.parsed;
+                return ` ${label}: ${formatID(value)} hari`;
+              }
+            }
+          },
+          datalabels: {
+            color: '#ffffff',
+            font: { weight: 'bold', size: 12 },
+            formatter: (value, context) => {
+              const total = context.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+              const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+              return `${value}\n(${percentage}%)`;
+            },
+            anchor: 'center',
+            align: 'center',
+            display: function(context) {
+              return context.dataset.data[context.dataIndex] > 0;
+            }
+          }
         }
       }
     });
 
+    // ✨ PERFORMA TIKET - Distribution (struktur sama dengan chat-dist)
     charts.ticketDist = new Chart(document.getElementById('ticket-dist-chart'), {
-      type: 'doughnut',
-      data: {
-        labels: ['Assigned', 'Resolved', 'On Progress'],
-        datasets: [{ data: [0,0,0], backgroundColor: ['#2563eb', '#10b981', '#f59e0b'], borderWidth: 0 }]
-      },
+      type: 'doughnut', 
+      data: { labels: ['Assigned', 'Resolved', 'On Progress'], datasets: [{ data: [0,0,0], backgroundColor: ['#2563eb', '#10b981', '#f59e0b'], borderWidth: 0 }] },
       options: { ...donutDef, cutout: '70%', plugins: { ...donutDef.plugins, legend: { display: false } } }
     });
 
-    charts.chatDist = new Chart(document.getElementById('chat-dist-chart'), {
-      type: 'doughnut',
-      data: {
-        labels: ['Assigned', 'Completed', 'On Progress'],
-        datasets: [{ data: [0,0,0], backgroundColor: ['#2563eb', '#10b981', '#f59e0b'], borderWidth: 0 }]
-      },
-      options: { ...donutDef, cutout: '70%', plugins: { ...donutDef.plugins, legend: { display: false } } }
-    });
-
-    charts.ticketSla = new Chart(document.getElementById('ticket-sla-chart'), {
-      type: 'doughnut',
-      data: {
-        labels: ['SLA Fulfilled', 'Breach SLA'],
-        datasets: [{ data: [0, 100], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }]
-      },
-      options: { ...donutDef, plugins: { ...donutDef.plugins, legend: { display: false } } }
-    });
-    
+    // ✨ PERFORMA TIKET - Rating (struktur sama dengan chat-fb)
     charts.ticketFb = new Chart(document.getElementById('ticket-fb-chart'), {
-      type: 'doughnut',
-      data: {
-        labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'],
-        datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'], borderWidth: 0 }]
-      },
+      type: 'doughnut', 
+      data: { labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'], datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'], borderWidth: 0 }] },
       options: { ...donutDef, plugins: { ...donutDef.plugins, legend: {display:false} } }
     });
     
+    // ✨ PERFORMA CHAT - Distribution
+    charts.chatDist = new Chart(document.getElementById('chat-dist-chart'), {
+      type: 'doughnut', 
+      data: { labels: ['Assigned', 'Completed', 'On Progress'], datasets: [{ data: [0,0,0], backgroundColor: ['#2563eb', '#10b981', '#f59e0b'], borderWidth: 0 }] },
+      options: { ...donutDef, cutout: '70%', plugins: { ...donutDef.plugins, legend: { display: false } } }
+    });
+
+    // ✨ PERFORMA CHAT - Rating
     charts.chatFb = new Chart(document.getElementById('chat-fb-chart'), {
-      type: 'doughnut',
-      data: {
-        labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'],
-        datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'], borderWidth: 0 }]
-      },
+      type: 'doughnut', 
+      data: { labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'], datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'], borderWidth: 0 }] },
       options: { ...donutDef, plugins: { ...donutDef.plugins, legend: {display:false} } }
     });
 
     applyThemeColors();
   }
 
-  // === INITIALIZATION ===
   window.selectAgent = (id) => {
     selectedAgentId = id;
     document.getElementById('match-info').classList.remove('show');
@@ -1083,35 +1018,24 @@
   document.getElementById('agent-search').onkeydown = (e) => { if(e.key === 'Enter') handleSearch(true); };
 
   const applyBtn = document.getElementById('apply-btn');
-  if (applyBtn) {
-    applyBtn.onclick = () => updateDashboard(true);
-  }
+  if (applyBtn) { applyBtn.onclick = () => updateDashboard(true); }
 
-   async function updateDashboard(animate = true) {
+  async function updateDashboard(animate = true) {
     if(animate && applyBtn) applyBtn.classList.add('loading');
-
     try {
       const fetchedAgents = await fetchWorkloadData();
-
       if (fetchedAgents.length === 0) {
         agents = [];
-        document.getElementById('ranking-body').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1rem; color:var(--muted);">Tidak ada data agent untuk periode ini</td></tr>';
+        document.getElementById('ranking-body').innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1rem; color:var(--muted);">Tidak ada data agent untuk periode ini</td></tr>';
         updatePeriodSummary();
         if(animate && applyBtn) applyBtn.classList.remove('loading');
         return;
       }
-
       agents = fetchedAgents;
-      
-      // ✨ TAMBAHKAN BARIS INI UNTUK DEBUGGING FRONTEND
-      console.log("📊 [DEBUG FRONTEND] Data agent pertama yang diterima dari backend:", agents[0]);
-
       selectedAgentId = agents[0].id;
       document.getElementById('agent-search').value = '';
       document.getElementById('match-info').classList.remove('show');
-      
       updatePeriodSummary();
-      
       renderRanking();
       renderRapport(agents[0]);
       renderDetails(agents[0]);
@@ -1121,22 +1045,16 @@
       if(animate && applyBtn) applyBtn.classList.remove('loading');
     }
   }
+
   (function initWorkload() {
     initCharts();
-    
     const startDateEl = document.getElementById('start-date');
     const endDateEl = document.getElementById('end-date');
-    
     if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
-      console.log('📅 Workload: Memuat data dengan rentang', startDateEl.value, 's/d', endDateEl.value);
       updateDashboard(false);
     } else {
-      console.warn('⚠️ Workload: Input tanggal belum terisi, menunggu...');
       setTimeout(() => {
-        if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
-          console.log('📅 Workload: Memuat data dengan rentang', startDateEl.value, 's/d', endDateEl.value);
-          updateDashboard(false);
-        }
+        if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) updateDashboard(false);
       }, 50);
     }
   })();
