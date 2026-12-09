@@ -1,0 +1,892 @@
+{% extends "base.html" %}
+
+{% block title %}Distribusi & Tren Layanan - Service Desk L1{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root {
+    --sla-met: #10b981; --sla-breach: #ef4444;
+    --svc: #60a5fa; --svc-fill: rgba(96,165,250,0.18);
+    --inc: #fbbf24; --inc-fill: rgba(251,191,36,0.18);
+    --chg: #34d399; --chg-fill: rgba(52,211,153,0.18);
+    --dl-bg: #f1f5f9; --dl-border: #cbd5e1; --dl-color: #64748b;
+    --dl-hover-bg: #e2e8f0; --dl-hover-color: #334155;
+  }
+  [data-theme="dark"] {
+    --svc: #3b82f6; --svc-fill: rgba(59,130,246,0.2);
+    --inc: #f59e0b; --inc-fill: rgba(245,158,11,0.2);
+    --chg: #10b981; --chg-fill: rgba(16,185,129,0.2);
+    --dl-bg: #334155; --dl-border: #475569; --dl-color: #94a3b8;
+    --dl-hover-bg: #475569; --dl-hover-color: #e2e8f0;
+  }
+
+  main {
+    padding: 1rem 1.5rem !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+    gap: 1rem !important;
+  }
+
+  @media (min-width: 1600px) { html { font-size: 16px; } }
+  @media (min-width: 1920px) { html { font-size: 18px; } }
+  @media (min-width: 2560px) { html { font-size: 20px; } }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    min-height: 0;
+    height: 100%;
+  }
+  h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  h3 { font-size: 1.1rem; color: var(--muted); margin-bottom: 0.5rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+
+  .type-selector { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; flex-shrink: 0; }
+  .type-selector label { font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+  .type-selector select { min-width: 140px; }
+
+  .row-1 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; flex: 0 0 auto; }
+  @media (max-width: 1100px) { .row-1 { grid-template-columns: 1fr; } }
+
+  .card-inner { display: flex; align-items: center; gap: 1.25rem; flex: 1; min-height: 0; }
+  .donut-wrap { flex: 0 0 45%; aspect-ratio: 1 / 1; position: relative; margin: 0 auto; min-height: 140px; max-height: 200px; }
+
+  .sla-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; width: 100%; }
+  .sla-center .val { font-size: 1.6rem; font-weight: 800; line-height: 1.1; display: block; transition: color .3s ease; }
+  .sla-center .lbl { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; margin-top: 0.15rem; letter-spacing: 0.5px; }
+  .sla-center.good .val { color: var(--success); }
+  .sla-center.warn .val { color: var(--warning); }
+  .sla-center.bad .val { color: var(--danger); }
+
+  .metrics-list { flex: 1; display: flex; flex-direction: column; gap: 0.4rem; min-height: 0; justify-content: center; }
+  
+  .m-item {
+    background: var(--bg); border-radius: 8px; padding: 0.5rem 0.6rem; border: 1px solid var(--border);
+    text-align: center; flex: 1; display: flex; flex-direction: row; align-items: center; 
+    justify-content: space-between; gap: 0.35rem; min-height: 0;
+  }
+  .m-item span { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.1rem; font-weight: 600; }
+  .m-item strong { font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
+  .m-total strong { color: var(--text); }
+  .m-resolved strong { color: var(--success); }
+  .m-progress strong { color: var(--warning); }
+  .m-met strong { color: var(--sla-met); }
+  .m-missed strong { color: var(--danger); }
+
+  .m-item-content {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
+  }
+  .m-item-content span { margin-bottom: 0.1rem; }
+
+  .btn-download {
+    width: 22px; height: 22px; flex-shrink: 0; border-radius: 5px; cursor: pointer;
+    transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; border: 1px solid var(--dl-border); background: var(--dl-bg); color: var(--dl-color);
+  }
+  .btn-download svg {
+    width: 12px; height: 12px; stroke: currentColor; fill: none;
+    stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .btn-download.active { opacity: 0.6; }
+  .btn-download.active:hover {
+    opacity: 1; background: var(--dl-hover-bg); color: var(--dl-hover-color);
+    border-color: var(--dl-hover-color); transform: scale(1.08); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  }
+  .btn-download.active:active { transform: scale(1); box-shadow: none; }
+  .btn-download.active.loading { opacity: 0.5; pointer-events: none; cursor: wait; }
+  .btn-download.active.loading svg { animation: spin 0.8s linear infinite; }
+  .btn-download.invisible { visibility: hidden; pointer-events: none; }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1.8fr; gap: 1rem; flex: 1; min-height: 0; }
+  @media (max-width: 1400px) { .row-2 { grid-template-columns: 1fr; flex: 0 0 auto; } }
+
+  .chart-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  
+  .type-chart-wrapper { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .type-chart-container {
+    flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    max-height: 50vh; padding-right: 8px; padding-bottom: 10px;
+  }
+  .type-chart-container::-webkit-scrollbar { width: 6px; }
+  .type-chart-container::-webkit-scrollbar-track { background: var(--bg); border-radius: 3px; }
+  .type-chart-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .type-chart-container::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  .chart-container { position: relative; flex: 1; min-height: 0; width: 100%; }
+
+  .legend-custom { display: flex; gap: 1.2rem; justify-content: center; margin-top: 0.5rem; font-size: 0.85rem; flex-wrap: wrap; flex-shrink: 0; }
+  .legend-item { display: flex; align-items: center; gap: 0.4rem; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.1); }
+
+  .loading { opacity: 0.5; pointer-events: none; }
+
+  .flex-controls { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; flex-shrink: 0; }
+  .flex-controls select { padding: 0.3rem 0.5rem; font-size: 0.8rem; min-width: 90px; height: 28px; }
+  .flex-controls label { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 0.2rem; }
+  .ctrl-hidden { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="row-1">
+  <!-- GRID SERVICE -->
+  <div class="card">
+    <h3>💬 Service</h3>
+    <div class="card-inner">
+      <div class="donut-wrap">
+        <canvas id="sla-service"></canvas>
+        <div class="sla-center" id="sla-service-center">
+          <span class="val">0%</span>
+          <span class="lbl">SLA Fulfilled</span>
+        </div>
+      </div>
+      <div class="metrics-list">
+        <div class="m-item m-total">
+          <div class="m-item-content"><span>Total Tiket</span><strong id="svc-total">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-resolved">
+          <div class="m-item-content"><span>Resolved</span><strong id="svc-res">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-progress">
+          <div class="m-item-content"><span>On Progress</span><strong id="svc-prog">0</strong></div>
+          <button class="btn-download active" onclick="downloadTickets('service', 'on_progress', this)" title="Download data tiket Service yang On Progress"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-met">
+          <div class="m-item-content"><span>SLA Fulfilled</span><strong id="svc-met">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-missed">
+          <div class="m-item-content"><span>Breach SLA</span><strong id="svc-miss">0</strong></div>
+          <button class="btn-download active" onclick="downloadTickets('service', 'breach_sla', this)" title="Download data tiket Service yang Breach SLA"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRID INCIDENT -->
+  <div class="card">
+    <h3>⚠️ Incident</h3>
+    <div class="card-inner">
+      <div class="donut-wrap">
+        <canvas id="sla-incident"></canvas>
+        <div class="sla-center" id="sla-incident-center">
+          <span class="val">0%</span>
+          <span class="lbl">SLA Fulfilled</span>
+        </div>
+      </div>
+      <div class="metrics-list">
+        <div class="m-item m-total">
+          <div class="m-item-content"><span>Total Tiket</span><strong id="inc-total">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-resolved">
+          <div class="m-item-content"><span>Resolved</span><strong id="inc-res">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-progress">
+          <div class="m-item-content"><span>On Progress</span><strong id="inc-prog">0</strong></div>
+          <button class="btn-download active" onclick="downloadTickets('incident', 'on_progress', this)" title="Download data tiket Incident yang On Progress"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-met">
+          <div class="m-item-content"><span>SLA Fulfilled</span><strong id="inc-met">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-missed">
+          <div class="m-item-content"><span>Breach SLA</span><strong id="inc-miss">0</strong></div>
+          <button class="btn-download active" onclick="downloadTickets('incident', 'breach_sla', this)" title="Download data tiket Incident yang Breach SLA"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRID CHANGE -->
+  <div class="card">
+    <h3>🔄 Change</h3>
+    <div class="card-inner">
+      <div class="donut-wrap">
+        <canvas id="sla-change"></canvas>
+        <div class="sla-center" id="sla-change-center">
+          <span class="val">0%</span>
+          <span class="lbl">SLA Fulfilled</span>
+        </div>
+      </div>
+      <div class="metrics-list">
+        <div class="m-item m-total">
+          <div class="m-item-content"><span>Total Tiket</span><strong id="chg-total">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-resolved">
+          <div class="m-item-content"><span>Resolved</span><strong id="chg-res">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-progress">
+          <div class="m-item-content"><span>On Progress</span><strong id="chg-prog">0</strong></div>
+          <button class="btn-download active" onclick="downloadTickets('change', 'on_progress', this)" title="Download data tiket Change yang On Progress"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-met">
+          <div class="m-item-content"><span>SLA Fulfilled</span><strong id="chg-met">0</strong></div>
+          <button class="btn-download invisible" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="m-item m-missed">
+          <div class="m-item-content"><span>Breach SLA</span><strong id="chg-miss">0</strong></div>
+          <button class="btn-download active" onclick="downloadTickets('change', 'breach_sla', this)" title="Download data tiket Change yang Breach SLA"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="row-2">
+  <div class="card chart-box">
+    <div class="type-selector">
+      <label for="type-select">🎫 Jenis Tiket:</label>
+      <select id="type-select">
+        <option value="service">💬 Service</option>
+        <option value="incident">⚠️ Incident</option>
+        <option value="change">🔄 Change</option>
+      </select>
+    </div>
+    <h3 id="type-chart-title">Volume Tiket per Sub-Layanan</h3>
+    
+    <div class="type-chart-wrapper">
+      <div class="type-chart-container">
+        <canvas id="type-chart"></canvas>
+      </div>
+    </div>
+    
+    <div class="legend-custom">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--sla-met)"></div>Fulfilled SLA</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--sla-breach)"></div>Breach SLA</div>
+    </div>
+  </div>
+
+  <div class="card chart-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+      <h2>📈 Tren Fleksibel</h2>
+      <span class="badge" id="chart-mode-badge">Keseluruhan</span>
+    </div>
+
+    <div class="flex-controls">
+      <div>
+        <label for="trend-mode">Mode</label>
+        <select id="trend-mode">
+          <option value="overall" selected>Keseluruhan</option>
+          <option value="detail">Detail</option>
+        </select>
+      </div>
+
+      <div id="ctrl-ticket-type" class="ctrl-hidden">
+        <label for="trend-ticket-type">Jenis</label>
+        <select id="trend-ticket-type">
+          <option value="service">Service</option>
+          <option value="incident">Incident</option>
+          <option value="change">Change</option>
+        </select>
+      </div>
+
+      <div id="ctrl-sub-ticket" class="ctrl-hidden">
+        <label for="trend-sub-ticket">Sub</label>
+        <select id="trend-sub-ticket"></select>
+      </div>
+
+      <div>
+        <label for="trend-data-type">Data</label>
+        <select id="trend-data-type">
+          <option value="total" selected>Total</option>
+          <option value="breach">Breach</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="trend-agg">Agregasi</label>
+        <select id="trend-agg">
+          <option value="sum" selected>Total</option>
+          <option value="avg">Rata-rata</option>
+          <option value="median">Median</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="trend-range">Waktu</label>
+        <select id="trend-range">
+          <option value="month">Bulan</option>
+          <option value="day" selected>Hari</option>
+          <option value="hour">Jam</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="chart-container"><canvas id="trend-chart"></canvas></div>
+    <div class="legend-custom" id="trend-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--svc)"></div>Service</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--inc)"></div>Incident</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--chg)"></div>Change</div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const charts = {};
+  let realData = null;
+
+  function formatID(val) {
+    if (val === undefined || val === null || isNaN(val)) return '0';
+    return Number(val).toLocaleString('id-ID');
+  }
+
+  function downloadTickets(type, status, btnElement) {
+    const startDateEl = document.getElementById('start-date');
+    const endDateEl = document.getElementById('end-date');
+    if (!startDateEl || !endDateEl || !startDateEl.value || !endDateEl.value) {
+      alert('⚠️ Rentang tanggal belum dipilih. Silakan pilih rentang tanggal terlebih dahulu.');
+      return;
+    }
+    const start = startDateEl.value;
+    const end = endDateEl.value;
+    if (btnElement) {
+      const originalSVG = btnElement.innerHTML;
+      btnElement.classList.add('loading');
+      btnElement.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="28 56"/></svg>';
+      setTimeout(() => {
+        btnElement.classList.remove('loading');
+        btnElement.innerHTML = originalSVG;
+      }, 1500);
+    }
+    const url = `/api/download-tickets?type=${encodeURIComponent(type)}&status=${encodeURIComponent(status)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+    const a = document.createElement('a');
+    a.href = url; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+  }
+
+  function getColors() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    return { grid: isDark ? '#334155' : '#f1f5f9', text: isDark ? '#94a3b8' : '#64748b' };
+  }
+
+  function updateCharts() {
+    const c = getColors();
+    Object.values(charts).forEach(ch => {
+      if(!ch) return;
+      if(ch.options?.scales?.x?.ticks) ch.options.scales.x.ticks.color = c.text;
+      if(ch.options?.scales?.y?.grid) ch.options.scales.y.grid.color = c.grid;
+      if(ch.options?.scales?.y?.ticks) ch.options.scales.y.ticks.color = c.text;
+      ch.update('none');
+    });
+  }
+
+  const themeObserver = new MutationObserver(() => { updateCharts(); });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const donutOpt = {
+    responsive: true, maintainAspectRatio: false, cutout: '65%',
+    plugins: {
+      legend:{display:false},
+      tooltip:{
+        backgroundColor:'rgba(15,23,42,0.95)', titleColor:'#fff', bodyColor:'#fff',
+        borderColor:'rgba(255,255,255,0.2)', borderWidth:1, padding:10, cornerRadius:6,
+        callbacks: {
+          title: (items) => {
+            if (!items.length) return '';
+            const total = items[0].dataset.data.reduce((a,b)=>a+b,0);
+            return `📊 Total: ${formatID(total)}`;
+          },
+          label: (ctx) => {
+            const t = ctx.dataset.data.reduce((a,b)=>a+b,0);
+            const c = ctx.parsed;
+            const p = t > 0 ? ((c/t)*100).toFixed(1) : 0;
+            return `${ctx.label}: ${formatID(c)} tiket (${p}%)`;
+          }
+        }
+      }
+    },
+    animation: { animateRotate: true, duration: 600 }
+  };
+
+  const barOpt = {
+    responsive: false, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor:'rgba(15,23,42,0.95)', titleColor:'#fff', bodyColor:'#fff',
+        borderColor:'rgba(255,255,255,0.2)', borderWidth:1, padding:10, cornerRadius:6,
+        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }
+      }
+    },
+    scales: {
+      x: { stacked: true, beginAtZero: true, grid: { display: false }, ticks: { color: getColors().text, font: { size: 12, weight: '600' }, callback: (val) => formatID(val) } },
+      y: { stacked: true, grid: { display: false }, ticks: { color: getColors().text, font: { size: 13, weight: '600' }, padding: 8 } }
+    }
+  };
+
+  function updateSLACenter(prefix, pct) {
+    const el = document.getElementById(`sla-${prefix}-center`);
+    if(!el) return;
+    const valEl = el.querySelector('.val');
+    if(valEl) valEl.textContent = (pct || 0).toFixed(1) + '%';
+    el.className = 'sla-center';
+    if(pct >= 90) el.classList.add('good');
+    else if(pct >= 80) el.classList.add('warn');
+    else el.classList.add('bad');
+  }
+
+  function getOptimalFontSize(labels, ctx, maxWidth, minSize = 9, maxSize = 13) {
+    let fontSize = maxSize;
+    const measureMultiLine = (text, size) => {
+      ctx.font = `600 ${size}px "Segoe UI", system-ui, sans-serif`;
+      const lines = text.split('\n');
+      let maxLineWidth = 0;
+      lines.forEach(line => {
+        const width = ctx.measureText(line).width;
+        if (width > maxLineWidth) maxLineWidth = width;
+      });
+      return maxLineWidth;
+    };
+    for (const label of labels) {
+      let currentWidth = measureMultiLine(label, fontSize);
+      while (currentWidth > maxWidth && fontSize > minSize) {
+        fontSize -= 0.5;
+        currentWidth = measureMultiLine(label, fontSize);
+      }
+    }
+    return fontSize;
+  }
+
+  function renderSLABreakdownChart(typeKey) {
+    const canvas = document.getElementById('type-chart');
+    if(!canvas || !realData) return;
+    if(charts.typeChart) { charts.typeChart.destroy(); charts.typeChart = null; }
+
+    const typeData = realData[typeKey]?.sub_types || {};
+    const titles = { service: 'Volume Tiket per Sub-Layanan Service', incident: 'Volume Tiket per Jenis Insiden', change: 'Volume Tiket per Jenis Perubahan' };
+    document.getElementById('type-chart-title').textContent = titles[typeKey] || 'Volume Tiket';
+
+    const rawLabels = Object.keys(typeData).sort((a, b) => (typeData[b].total || 0) - (typeData[a].total || 0));
+
+    if(rawLabels.length === 0) {
+      setTimeout(() => {
+        charts.typeChart = new Chart(canvas, {
+          type: 'bar', data: { labels: ['Tidak ada data sub-layanan di periode ini'], datasets: [{ data: [0], backgroundColor: '#cbd5e1' }] },
+          options: { ...barOpt, indexAxis: 'y', responsive: true }
+        });
+      }, 10);
+      return;
+    }
+
+    const formattedLabels = rawLabels.map(label => label.length > 50 ? label.substring(0, 47) + '...' : label);
+    const metData = [], breachData = [], rawCounts = [];
+    rawLabels.forEach((subType) => {
+      const sub = typeData[subType];
+      metData.push(sub.met || 0);
+      breachData.push(sub.breach || 0);
+      rawCounts.push({ total: sub.total || 0, met: sub.met || 0, breach: sub.breach || 0, fullName: subType });
+    });
+
+    const container = document.querySelector('.type-chart-container');
+    const containerWidth = container ? container.offsetWidth : 400;
+    const maxLabelWidth = Math.min(280, containerWidth * 0.35);
+    const ctx = canvas.getContext('2d');
+    const optimalFontSize = getOptimalFontSize(formattedLabels, ctx, maxLabelWidth, 9, 13);
+    const itemHeight = Math.max(45, optimalFontSize * 4);
+    const newHeight = Math.max(300, rawLabels.length * itemHeight + 40);
+    
+    canvas.width = containerWidth;
+    canvas.height = newHeight;
+
+    setTimeout(() => {
+      charts.typeChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: formattedLabels,
+          datasets: [
+            { label: 'Fulfilled SLA', data: metData, backgroundColor: '#10b981', borderRadius: 4, borderSkipped: false },
+            { label: 'Breach SLA', data: breachData, backgroundColor: '#ef4444', borderRadius: 4, borderSkipped: false }
+          ]
+        },
+        options: {
+          ...barOpt, indexAxis: 'y', responsive: false,
+          scales: {
+            ...barOpt.scales,
+            y: {
+              ...barOpt.scales.y,
+              ticks: {
+                ...barOpt.scales.y.ticks, font: { size: optimalFontSize, weight: '600' }, maxWidth: maxLabelWidth,
+                callback: function(value) { return this.getLabelForValue(value); }
+              }
+            }
+          },
+          plugins: {
+            ...barOpt.plugins,
+            tooltip: {
+              ...barOpt.plugins.tooltip,
+              callbacks: {
+                title: (items) => items.length ? `📊 ${rawCounts[items[0].dataIndex].fullName}` : '',
+                label: (ctx) => {
+                  const idx = ctx.dataIndex;
+                  const raw = rawCounts[idx];
+                  const count = ctx.dataset.label === 'Fulfilled SLA' ? raw.met : raw.breach;
+                  const pct = raw.total > 0 ? ((count / raw.total) * 100).toFixed(1) : '0.0';
+                  return ctx.dataset.label === 'Fulfilled SLA'
+                    ? `Fulfilled SLA: ${formatID(count)} dari ${formatID(raw.total)} tiket (${pct}%)`
+                    : `Breach SLA: ${formatID(count)} dari ${formatID(raw.total)} tiket (${pct}%)`;
+                }
+              }
+            }
+          }
+        },
+        plugins: [{
+          id: 'barPercentages',
+          afterDatasetsDraw: (chart) => {
+            const { ctx } = chart;
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.max(10, optimalFontSize - 1)}px "Segoe UI", system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            chart.data.datasets.forEach((dataset, i) => {
+              const meta = chart.getDatasetMeta(i);
+              meta.data.forEach((bar, index) => {
+                if (bar.skip || bar.width < 35) return;
+                const raw = rawCounts[index];
+                if (!raw || raw.total === 0) return;
+                const value = dataset.data[index];
+                if (value <= 0) return;
+                ctx.fillText(`${((value / raw.total) * 100).toFixed(1)}%`, (bar.x + bar.base) / 2, bar.y);
+              });
+            });
+            ctx.restore();
+          }
+        }]
+      });
+    }, 10);
+  }
+
+  function getTrendData(dataObj, range, dataType = 'total', agg = 'sum') {
+    const rangeMap = { 'hour': 'hourly', 'day': 'daily', 'month': 'monthly' };
+    let baseKey = rangeMap[range] || 'hourly';
+    if (dataType === 'breach') baseKey += '_breach';
+    if (agg === 'avg') baseKey += '_avg';
+    else if (agg === 'median') baseKey += '_median';
+    
+    const values = dataObj[baseKey] || [];
+    let labels = [];
+    if (range === 'hour') labels = Array.from({length:24}, (_,i) => `${i}:00`);
+    else if (range === 'day') labels = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+    else if (range === 'month') labels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+    return { labels, values };
+  }
+
+  function updateSubTicketDropdown(ticketType) {
+    const subSelect = document.getElementById('trend-sub-ticket');
+    subSelect.innerHTML = '';
+    if(!realData) return;
+
+    const subTypes = Object.keys(realData[ticketType]?.sub_types || {});
+    if (subTypes.length > 0 && subTypes[0] !== '') {
+      subTypes.sort((a, b) => (realData[ticketType].sub_types[b].total || 0) - (realData[ticketType].sub_types[a].total || 0));
+      subTypes.forEach(st => {
+        const opt = document.createElement('option');
+        opt.value = st; opt.textContent = st;
+        subSelect.appendChild(opt);
+      });
+    } else {
+      const mainTypes = ['service', 'incident', 'change'];
+      const typeLabels = {'service': 'Service', 'incident': 'Incident', 'change': 'Change'};
+      mainTypes.forEach(type => {
+        if (realData[type] && (realData[type].total || 0) > 0) {
+          const opt = document.createElement('option');
+          opt.value = type; opt.textContent = typeLabels[type];
+          subSelect.appendChild(opt);
+        }
+      });
+    }
+    if(subSelect.options.length > 0) subSelect.value = subSelect.options[0].value;
+  }
+
+  function renderFlexibleTrendChart() {
+    const mode = document.getElementById('trend-mode').value;
+    const ticketType = document.getElementById('trend-ticket-type').value;
+    const subTicket = document.getElementById('trend-sub-ticket').value;
+    const dataType = document.getElementById('trend-data-type').value;
+    const agg = document.getElementById('trend-agg').value;
+    const range = document.getElementById('trend-range').value;
+
+    const canvas = document.getElementById('trend-chart');
+    if(!canvas || !realData) return;
+
+    document.getElementById('chart-mode-badge').textContent = mode === 'overall' ? 'Keseluruhan' : 'Detail';
+    if(charts.trend) { charts.trend.destroy(); charts.trend = null; }
+    const c = getColors();
+
+    if(mode === 'overall') {
+        const svcData = getTrendData(realData.service, range, dataType, agg);
+        const incData = getTrendData(realData.incident, range, dataType, agg);
+        const chgData = getTrendData(realData.change, range, dataType, agg);
+
+        charts.trend = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: svcData.labels,
+                datasets: [
+                    { label: 'Service', data: svcData.values, borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 },
+                    { label: 'Incident', data: incData.values, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 },
+                    { label: 'Change', data: chgData.values, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { 
+                    legend: { display: false }, 
+                    tooltip: { 
+                        backgroundColor:'rgba(15,23,42,0.95)', titleColor:'#fff', bodyColor:'#fff', 
+                        borderColor:'rgba(255,255,255,0.2)', borderWidth:1, padding:10, cornerRadius:6,
+                        callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatID(ctx.parsed.y)} tiket` }
+                    } 
+                },
+                scales: { 
+                    x: { grid: {display:false}, ticks: {color:c.text, maxRotation:0, font:{size:10}, autoSkip:true, maxTicksLimit:15} }, 
+                    y: { beginAtZero:true, grid:{color:c.grid}, ticks:{color:c.text, callback: (val) => formatID(val)} } 
+                },
+                interaction: { mode:'nearest', axis:'x', intersect:false }
+            }
+        });
+        document.getElementById('trend-legend').innerHTML = `
+            <div class="legend-item"><div class="legend-dot" style="background:#60a5fa"></div>Service</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>Incident</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#34d399"></div>Change</div>
+        `;
+    } else {
+        const isMainType = ['service', 'incident', 'change'].includes(subTicket);
+        let trendData;
+        let displayName = subTicket;
+
+        if (isMainType) {
+            trendData = getTrendData(realData[subTicket] || {}, range, dataType, agg);
+            displayName = { service:'Service', incident:'Incident', change:'Change' }[subTicket];
+        } else {
+            const subData = realData[ticketType]?.sub_types?.[subTicket];
+            if (!subData) {
+                charts.trend = new Chart(canvas, {
+                    type: 'bar', data: { labels: ['Tidak ada data'], datasets: [{ data: [0], backgroundColor: '#cbd5e1' }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+                document.getElementById('trend-legend').innerHTML = `<div class="legend-item">Tidak ada data untuk ${subTicket}</div>`;
+                return;
+            }
+            
+            const hasGranularData = subData.hourly !== undefined || subData.daily !== undefined || subData.monthly !== undefined;
+            
+            if (hasGranularData) {
+                trendData = getTrendData(subData, range, dataType, agg);
+                
+                // Fallback jika user memilih Rata-rata/Median untuk sub-layanan (data mungkin belum tersedia di backend)
+                if ((agg === 'avg' || agg === 'median') && (!trendData.values || trendData.values.length === 0 || trendData.values.every(v => v === 0))) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = c.text;
+                    ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const centerX = canvas.width / 2;
+                    const centerY = canvas.height / 2;
+                    ctx.fillText(`📊 Ringkasan: ${subTicket}`, centerX, centerY - 40);
+                    ctx.font = '14px "Segoe UI", system-ui, sans-serif';
+                    ctx.fillText(`Total Tiket: ${formatID(subData.total || 0)}`, centerX, centerY);
+                    ctx.fillStyle = c.text;
+                    ctx.font = 'italic 12px "Segoe UI", system-ui, sans-serif';
+                    ctx.fillText('⚠️ Agregasi Rata-rata/Median per sub-layanan', centerX, centerY + 40);
+                    ctx.fillText('hanya tersedia untuk Mode "Keseluruhan"', centerX, centerY + 60);
+                    document.getElementById('trend-legend').innerHTML = `<div class="legend-item" style="color: var(--muted); font-size: 0.75rem;">ℹ️ Gunakan Mode "Keseluruhan" untuk melihat tren agregasi</div>`;
+                    return;
+                }
+            } else {
+                // Fallback jika benar-benar tidak ada data granular
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = c.text;
+                ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                ctx.fillText(`📊 Ringkasan: ${subTicket}`, centerX, centerY - 40);
+                ctx.font = '14px "Segoe UI", system-ui, sans-serif';
+                ctx.fillText(`Total Tiket: ${formatID(subData.total || 0)}`, centerX, centerY);
+                ctx.fillStyle = c.text;
+                ctx.font = 'italic 12px "Segoe UI", system-ui, sans-serif';
+                ctx.fillText('⚠️ Tren waktu per sub-layanan tidak tersedia', centerX, centerY + 40);
+                document.getElementById('trend-legend').innerHTML = `<div class="legend-item" style="color: var(--muted); font-size: 0.75rem;">ℹ️ Gunakan Mode "Keseluruhan" untuk melihat tren per Jenis Tiket</div>`;
+                return;
+            }
+        }
+        
+        charts.trend = new Chart(canvas, {
+            type: 'bar',
+            data: {
+                labels: trendData.labels,
+                datasets: [{
+                    label: `${displayName} - ${dataType === 'breach' ? 'SLA Breach' : 'Jumlah Tiket'}`,
+                    data: trendData.values,
+                    backgroundColor: dataType === 'breach' ? '#ef4444' : '#60a5fa',
+                    borderRadius: 3, borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { 
+                    legend: { display: false }, 
+                    tooltip: { 
+                        backgroundColor:'rgba(15,23,42,0.95)', titleColor:'#fff', bodyColor:'#fff', 
+                        borderColor:'rgba(255,255,255,0.2)', borderWidth:1, padding:10, cornerRadius:6, 
+                        callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatID(ctx.parsed.y)} tiket` } 
+                    } 
+                },
+                scales: { 
+                    x: { grid: {display:false}, ticks: {color:c.text, maxRotation:0, font:{size:10}, autoSkip:true, maxTicksLimit:15} }, 
+                    y: { beginAtZero:true, grid:{color:c.grid}, ticks:{color:c.text, callback: (val) => formatID(val)} } 
+                }
+            }
+        });
+        const typeNameLabel = { service:'Service', incident:'Incident', change:'Change' }[ticketType] || 'Tiket';
+        document.getElementById('trend-legend').innerHTML = `<div class="legend-item"><div class="legend-dot" style="background:${dataType==='breach'?'#ef4444':'#60a5fa'}"></div>${displayName} (${typeNameLabel})</div>`;
+    }
+  }
+
+  function toggleDetailControls(show) {
+    document.getElementById('ctrl-ticket-type').classList.toggle('ctrl-hidden', !show);
+    document.getElementById('ctrl-sub-ticket').classList.toggle('ctrl-hidden', !show);
+  }
+  
+  function initDashboard(data) {
+    if (!data) { console.error("❌ [DEBUG] Data dari backend kosong atau null!"); return; }
+
+    const defaultTrendData = {
+        total: 0, resolved: 0, sla_met: 0, sla_breach: 0, on_progress: 0, sla_pct: 0.0, sub_types: {},
+        hourly: Array(24).fill(0), daily: Array(7).fill(0), monthly: Array(12).fill(0),
+        hourly_breach: Array(24).fill(0), daily_breach: Array(7).fill(0), monthly_breach: Array(12).fill(0),
+        hourly_avg: Array(24).fill(0), daily_avg: Array(7).fill(0), monthly_avg: Array(12).fill(0),
+        hourly_breach_avg: Array(24).fill(0), daily_breach_avg: Array(7).fill(0), monthly_breach_avg: Array(12).fill(0),
+        hourly_median: Array(24).fill(0), daily_median: Array(7).fill(0), monthly_median: Array(12).fill(0),
+        hourly_breach_median: Array(24).fill(0), daily_breach_median: Array(7).fill(0), monthly_breach_median: Array(12).fill(0)
+    };
+    
+    data.service = { ...defaultTrendData, ...(data.service || {}) };
+    data.incident = { ...defaultTrendData, ...(data.incident || {}) };
+    data.change = { ...defaultTrendData, ...(data.change || {}) };
+    
+    realData = data;
+
+    const setVal = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = formatID(val); };
+    setVal('svc-total', data.service.total); setVal('svc-res', data.service.resolved);
+    setVal('svc-prog', data.service.on_progress); setVal('svc-met', data.service.sla_met); setVal('svc-miss', data.service.sla_breach);
+    setVal('inc-total', data.incident.total); setVal('inc-res', data.incident.resolved);
+    setVal('inc-prog', data.incident.on_progress); setVal('inc-met', data.incident.sla_met); setVal('inc-miss', data.incident.sla_breach);
+    setVal('chg-total', data.change.total); setVal('chg-res', data.change.resolved);
+    setVal('chg-prog', data.change.on_progress); setVal('chg-met', data.change.sla_met); setVal('chg-miss', data.change.sla_breach);
+
+    const renderSLA = (prefix, met, breach, pct) => {
+      const canvas = document.getElementById(`sla-${prefix}`);
+      if(!canvas) return;
+      updateSLACenter(prefix, pct);
+      if(charts[`sla_${prefix}`]) charts[`sla_${prefix}`].destroy();
+      charts[`sla_${prefix}`] = new Chart(canvas, {
+        type:'doughnut',
+        data:{labels:['Met','Breach'], datasets:[{data:[met || 0, breach || 0], backgroundColor:['#10b981', '#ef4444'], borderWidth:0, hoverOffset:12}]},
+        options: donutOpt
+      });
+    };
+
+    renderSLA('service', data.service.sla_met, data.service.sla_breach, data.service.sla_pct);
+    renderSLA('incident', data.incident.sla_met, data.incident.sla_breach, data.incident.sla_pct);
+    renderSLA('change', data.change.sla_met, data.change.sla_breach, data.change.sla_pct);
+
+    renderSLABreakdownChart('service');
+    updateSubTicketDropdown('service');
+    toggleDetailControls(false);
+    renderFlexibleTrendChart();
+  }
+
+  async function loadData() {
+    const applyBtn = document.getElementById('apply-btn');
+    const startDate = document.getElementById('start-date');
+    const endDate = document.getElementById('end-date');
+    if(applyBtn) { applyBtn.classList.add('loading'); applyBtn.disabled = true; }
+
+    try {
+      const start = startDate ? startDate.value : '';
+      const end = endDate ? endDate.value : '';
+      const response = await fetch(`/api/trends-data?start=${start}&end=${end}`);
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      const data = await response.json();
+      initDashboard(data);
+    } catch (error) {
+      console.error('❌ [DEBUG] Error memuat data:', error);
+      alert('Gagal memuat data trends. Periksa Console (F12) untuk detail.');
+    } finally {
+      if(applyBtn) { applyBtn.classList.remove('loading'); applyBtn.disabled = false; }
+    }
+  }
+
+  const typeSelect = document.getElementById('type-select');
+  if(typeSelect) typeSelect.onchange = (e) => setTimeout(() => renderSLABreakdownChart(e.target.value), 10);
+
+  const trendMode = document.getElementById('trend-mode');
+  if(trendMode) trendMode.onchange = (e) => {
+    toggleDetailControls(e.target.value === 'detail');
+    if(e.target.value === 'detail') updateSubTicketDropdown(document.getElementById('trend-ticket-type').value);
+    setTimeout(renderFlexibleTrendChart, 50);
+  };
+
+  const trendTicketType = document.getElementById('trend-ticket-type');
+  if(trendTicketType) trendTicketType.onchange = (e) => {
+    updateSubTicketDropdown(e.target.value);
+    setTimeout(renderFlexibleTrendChart, 50);
+  };
+
+  const trendSubTicket = document.getElementById('trend-sub-ticket');
+  if(trendSubTicket) trendSubTicket.onchange = () => setTimeout(renderFlexibleTrendChart, 50);
+
+  const trendDataType = document.getElementById('trend-data-type');
+  if(trendDataType) trendDataType.onchange = () => setTimeout(renderFlexibleTrendChart, 50);
+
+  const trendAgg = document.getElementById('trend-agg');
+  if(trendAgg) trendAgg.onchange = () => setTimeout(renderFlexibleTrendChart, 50);
+
+  const trendRange = document.getElementById('trend-range');
+  if(trendRange) trendRange.onchange = () => setTimeout(renderFlexibleTrendChart, 50);
+
+  const applyBtn = document.getElementById('apply-btn');
+  if (applyBtn) { applyBtn.onclick = loadData; }
+
+  (function initTrends() {
+    const startDateEl = document.getElementById('start-date');
+    const endDateEl = document.getElementById('end-date');
+    if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+      loadData();
+    } else {
+      setTimeout(() => {
+        if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) loadData();
+      }, 50);
+    }
+  })();
+  
+  window.addEventListener('resize', () => {
+    clearTimeout(window.resizeTimer);
+    window.resizeTimer = setTimeout(() => Object.values(charts).forEach(c=>{if(c) c.resize();}), 150);
+  });
+</script>
+{% endblock %}

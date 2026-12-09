@@ -1,0 +1,569 @@
+{% extends "base.html" %}
+
+{% block title %}Live Metrics - Service Desk L1{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ✨ CSS KHUSUS HALAMAN LIVE METRICS */
+  :root {
+    --ticket-accent: #8b5cf6; --chat-accent: #25d366; --agent-accent: #3b82f6;
+  }
+  [data-theme="dark"] {
+    --ticket-accent: #a78bfa; --chat-accent: #4ade80; --agent-accent: #60a5fa;
+  }
+
+  /* Override main untuk live metrics */
+  main {
+    padding: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  /* ✨ LAYOUT UTAMA: 2 KOLOM */
+  .dashboard-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 28% 1fr;
+    gap: 1.5vw;
+    padding: 1.5vh 1.5vw;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* LEFT SIDE: AGENT (Vertical Stretch) */
+  .agent-section {
+    grid-column: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5vh;
+  }
+
+  .agent-card {
+    flex: 1;
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2vh 1vw;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .agent-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0.6vh;
+    background: var(--agent-accent);
+  }
+
+  .agent-card.ticket::before { background: var(--ticket-accent); }
+  .agent-card.chat::before { background: var(--chat-accent); }
+
+  .agent-icon { font-size: clamp(2.5rem, 5vh, 4rem); margin-bottom: 1.5vh; }
+  .agent-value {
+    font-size: clamp(3rem, 6vh, 5rem);
+    font-weight: 800;
+    color: var(--agent-accent);
+    line-height: 1;
+  }
+  .agent-card.ticket .agent-value { color: var(--ticket-accent); }
+  .agent-card.chat .agent-value { color: var(--chat-accent); }
+  .agent-label {
+    font-size: clamp(0.9rem, 1.8vh, 1.5rem);
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-top: 0.5vh;
+    text-align: center;
+  }
+  .agent-sub {
+    font-size: clamp(0.7rem, 1.3vh, 1rem);
+    color: var(--muted);
+    margin-top: 0.3vh;
+    text-align: center;
+  }
+
+  /* RIGHT SIDE: METRICS STACK */
+  .metrics-stack {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5vh;
+    min-height: 0;
+  }
+
+  .metric-group {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1vw;
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1vh 1vw;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .metric-group.ticket { border-left: 1vw solid var(--ticket-accent); }
+  .metric-group.chat { border-left: 1vw solid var(--chat-accent); }
+
+  .group-icon-box {
+    flex: 0 0 auto;
+    width: 12vw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(4rem, 6vh, 8rem);
+    line-height: 1;
+    opacity: 0.5;
+    color: var(--group-color);
+    position: relative;
+  }
+
+  [data-theme="dark"] .group-icon-box {
+    opacity: 0.5;
+  }
+
+  .metric-group.ticket { --group-color: var(--ticket-accent); }
+  .metric-group.chat { --group-color: var(--chat-accent); }
+
+  .wa-svg {
+    width: clamp(4rem, 6vh, 8rem);
+    height: clamp(4rem, 6vh, 8rem);
+    fill: currentColor;
+  }
+
+  .cards-container {
+    flex: 1;
+    display: flex;
+    gap: 1vw;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .metric-card {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 1vh 0.5vw;
+    position: relative;
+  }
+
+  .metric-card.queue { --status-color: var(--danger); }
+  .metric-card.assigned { --status-color: var(--warning); }
+  .metric-card.resolved { --status-color: var(--success); }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 0.4vh;
+    background: var(--status-color);
+    border-radius: 0 0 4px 4px;
+  }
+
+  .card-title {
+    font-size: clamp(0.7rem, 1.2vh, 1rem);
+    color: var(--muted);
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-bottom: 0.5vh;
+  }
+
+  .card-value {
+    font-size: clamp(2.5rem, 4.5vh, 5rem);
+    font-weight: 800;
+    color: var(--status-color);
+    line-height: 1.1;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .card-sub {
+    font-size: clamp(0.6rem, 1vh, 0.9rem);
+    color: var(--muted);
+    margin-top: 0.5vh;
+  }
+
+  .sla-warning {
+    margin-top: 1.2vh;
+    padding: 1vh 1.2vw;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.15));
+    border: 2px solid var(--warning);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4vh;
+    width: 90%;
+    animation: pulse-warning 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-warning {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+    50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  }
+
+  .sla-warning .sla-count {
+    font-size: clamp(2rem, 4vh, 3.5rem);
+    font-weight: 800;
+    color: var(--warning);
+    line-height: 1;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  .sla-warning .sla-label {
+    font-size: clamp(0.7rem, 1.2vh, 0.95rem);
+    color: var(--text);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .sla-warning .sla-sub {
+    font-size: clamp(0.55rem, 0.9vh, 0.75rem);
+    color: var(--muted);
+    font-weight: 500;
+    margin-top: 0.2vh;
+  }
+
+  .sla-warning[title] {
+    cursor: help;
+    position: relative;
+  }
+
+  .sla-warning[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: var(--bg);
+    padding: 0.6vh 1vw;
+    border-radius: 6px;
+    font-size: clamp(0.65rem, 1.1vh, 0.85rem);
+    white-space: nowrap;
+    z-index: 10;
+    box-shadow: var(--shadow);
+    margin-bottom: 0.5vh;
+  }
+
+  /* ✨ FOOTER KHUSUS LIVE METRICS */
+  .live-footer {
+    flex: 0 0 auto;
+    padding: 1vh 1.5vw;
+    text-align: center;
+    background: var(--card);
+    border-top: 2px solid var(--border);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.5vw;
+  }
+
+  #live-refresh-btn {
+    padding: 0.6vh 1.2vw;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: clamp(0.8rem, 1.3vh, 1rem);
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+    display: flex;
+    align-items: center;
+    gap: 0.5vw;
+  }
+
+  #live-refresh-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  #live-refresh-btn:active { transform: translateY(0); }
+  #live-refresh-btn.loading { opacity: 0.6; pointer-events: none; }
+  #live-refresh-btn .icon-spin { animation: spin 0.8s linear infinite; display: inline-block; }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  #last-updated {
+    font-size: clamp(0.7rem, 1.1vh, 0.9rem);
+    color: var(--muted);
+    font-weight: 500;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+
+  <!-- KOLOM KIRI: AGENTS (Split: Ticket & Chat) -->
+  <section class="agent-section">
+    <!-- ✨ Ticket Agents Card -->
+    <div class="agent-card ticket">
+      <span class="agent-icon">🎫</span>
+      <div class="agent-value" id="v-agents-ticket">0</div>
+      <div class="agent-label">Ticket Agents</div>
+      <div class="agent-sub">Siap menangani tiket</div>
+    </div>
+
+    <!-- ✨ Chat Agents Card -->
+    <div class="agent-card chat">
+      <span class="agent-icon">💬</span>
+      <div class="agent-value" id="v-agents-chat">0</div>
+      <div class="agent-label">Chat Agents</div>
+      <div class="agent-sub">Siap membalas chat</div>
+    </div>
+  </section>
+
+  <!-- KOLOM KANAN: METRICS STACK -->
+  <section class="metrics-stack">
+
+    <!-- BARIS ATAS: TIKET -->
+    <div class="metric-group ticket">
+      <div class="group-icon-box">🎫</div>
+      <div class="cards-container">
+        <div class="metric-card queue">
+          <div class="card-title">On Queue</div>
+          <div class="card-value" id="v-tq">0</div>
+          <div class="card-sub">Menunggu assignment</div>
+          <div class="sla-warning" id="v-tq-sla" title="Tiket menunggu >15 menit tanpa respons agen">
+            <span class="sla-count" id="v-tq-sla-count">0</span>
+            <span class="sla-label">Tiket 15 menit tanpa respons</span>
+            <span class="sla-sub" id="v-tq-sla-sub">Batas respons: 30 menit</span>
+          </div>
+        </div>
+        <div class="metric-card assigned">
+          <div class="card-title">Assigned</div>
+          <div class="card-value" id="v-ta">0</div>
+          <div class="card-sub">Sedang diproses</div>
+        </div>
+        <div class="metric-card resolved">
+          <div class="card-title">Resolved</div>
+          <div class="card-value" id="v-tr">0</div>
+          <div class="card-sub">Selesai hari ini</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BARIS BAWAH: CHAT -->
+    <div class="metric-group chat">
+      <div class="group-icon-box">
+        <svg class="wa-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+        </svg>
+      </div>
+      <div class="cards-container">
+        <div class="metric-card queue">
+          <div class="card-title">On Queue</div>
+          <div class="card-value" id="v-cq">0</div>
+          <div class="card-sub">Menunggu respons</div>
+          <!-- ✨ BARU: SLA Warning untuk Chat -->
+          <div class="sla-warning" id="v-cq-sla" title="Chat menunggu >15 menit tanpa respons agen">
+            <span class="sla-count" id="v-cq-sla-count">0</span>
+            <span class="sla-label">Chat 15 menit tanpa respons</span>
+            <span class="sla-sub" id="v-cq-sla-sub">Batas respons: 30 menit</span>
+          </div>
+        </div>
+        <div class="metric-card assigned">
+          <div class="card-title">Assigned</div>
+          <div class="card-value" id="v-ca">0</div>
+          <div class="card-sub">Sedang ditangani</div>
+        </div>
+        <div class="metric-card resolved">
+          <div class="card-title">Resolved</div>
+          <div class="card-value" id="v-cr">0</div>
+          <div class="card-sub">Sesi selesai</div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+</div>
+
+<!-- ✨ FOOTER KHUSUS LIVE METRICS -->
+<div class="live-footer">
+  <button id="live-refresh-btn">🔄 Refresh Data</button>
+  <span id="last-updated">Terakhir diperbarui: --:--:--</span>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let liveInterval = null;
+
+  // ✨ FUNGSI HELPER: Cari channel berdasarkan key
+  function findChannel(channels, key) {
+    if (!Array.isArray(channels)) return null;
+    return channels.find(ch => ch.key === key) || null;
+  }
+
+  // ✨ FUNGSI HELPER: Ambil nilai count dengan aman
+  function safeCount(obj) {
+    if (!obj) return 0;
+    // Support struktur baru: {count: X, label: "..."}
+    if (typeof obj === 'object' && obj.count !== undefined) return Number(obj.count) || 0;
+    // Support struktur lama: angka langsung
+    if (typeof obj === 'number') return obj;
+    return 0;
+  }
+
+  async function updateDashboard(animate = true) {
+    const btn = document.getElementById('live-refresh-btn');
+    if (animate && btn) {
+      btn.classList.add('loading');
+      btn.innerHTML = `<span class="icon-spin">🔄</span> Memuat Data...`;
+    }
+
+    try {
+      const response = await fetch('/api/live-data');
+      
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Gagal mengambil data');
+      }
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        // ✨ STRUKTUR BARU: Array channels
+        if (result.channels && Array.isArray(result.channels)) {
+          const ticketChannel = findChannel(result.channels, 'ticket');
+          const chatChannel = findChannel(result.channels, 'webchat');
+
+          // Update Ticket Agents
+          document.getElementById('v-agents-ticket').textContent = 
+            safeCount(ticketChannel?.agents).toLocaleString('id-ID');
+
+          // Update Chat Agents (webchat = chat)
+          document.getElementById('v-agents-chat').textContent = 
+            safeCount(chatChannel?.agents).toLocaleString('id-ID');
+
+          // Update Ticket Metrics
+          document.getElementById('v-tq').textContent = 
+            safeCount(ticketChannel?.queue).toLocaleString('id-ID');
+          document.getElementById('v-tq-sla-count').textContent = 
+            safeCount(ticketChannel?.queue?.timeout_alert).toLocaleString('id-ID');
+          document.getElementById('v-ta').textContent = 
+            safeCount(ticketChannel?.assigned).toLocaleString('id-ID');
+          document.getElementById('v-tr').textContent = 
+            safeCount(ticketChannel?.resolved).toLocaleString('id-ID');
+
+          // Update label "Batas respons" untuk Ticket
+          const ticketSlaSubEl = document.getElementById('v-tq-sla')?.querySelector('.sla-sub');
+          if (ticketSlaSubEl && ticketChannel?.queue?.limit) {
+            ticketSlaSubEl.textContent = `Batas respons: ${ticketChannel.queue.limit}`;
+          }
+
+          // Update Chat Metrics
+          document.getElementById('v-cq').textContent = 
+            safeCount(chatChannel?.queue).toLocaleString('id-ID');
+          
+          // ✨ BARU: Update Chat 15 menit tanpa respons
+          document.getElementById('v-cq-sla-count').textContent = 
+            safeCount(chatChannel?.queue?.timeout_alert).toLocaleString('id-ID');
+            
+          document.getElementById('v-ca').textContent = 
+            safeCount(chatChannel?.assigned).toLocaleString('id-ID');
+          document.getElementById('v-cr').textContent = 
+            safeCount(chatChannel?.resolved).toLocaleString('id-ID');
+
+          // Update label "Batas respons" untuk Chat
+          const chatSlaSubEl = document.getElementById('v-cq-sla')?.querySelector('.sla-sub');
+          if (chatSlaSubEl && chatChannel?.queue?.limit) {
+            chatSlaSubEl.textContent = `Batas respons: ${chatChannel.queue.limit}`;
+          }
+
+        } 
+        // ✨ FALLBACK: Struktur lama (untuk backward compatibility)
+        else if (result.ticket || result.chat) {
+          const t = result.ticket || {};
+          const c = result.chat || {};
+
+          document.getElementById('v-agents-ticket').textContent = (t.agents || 0).toLocaleString('id-ID');
+          document.getElementById('v-agents-chat').textContent = (c.agents || 0).toLocaleString('id-ID');
+          
+          document.getElementById('v-tq').textContent = (t.on_queue || 0).toLocaleString('id-ID');
+          document.getElementById('v-tq-sla-count').textContent = (t.no_response_15m || 0).toLocaleString('id-ID');
+          document.getElementById('v-ta').textContent = (t.assigned || 0).toLocaleString('id-ID');
+          document.getElementById('v-tr').textContent = (t.resolved || 0).toLocaleString('id-ID');
+          
+          document.getElementById('v-cq').textContent = (c.on_queue || 0).toLocaleString('id-ID');
+          document.getElementById('v-cq-sla-count').textContent = (c.no_response_15m || 0).toLocaleString('id-ID'); // Fallback untuk chat
+          document.getElementById('v-ca').textContent = (c.assigned || 0).toLocaleString('id-ID');
+          document.getElementById('v-cr').textContent = (c.resolved || 0).toLocaleString('id-ID');
+        }
+
+        // Update Timestamp
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('id-ID', { 
+          hour: '2-digit', minute: '2-digit', second: '2-digit' 
+        });
+        document.getElementById('last-updated').textContent = `Terakhir diperbarui: ${timeStr}`;
+      } else {
+        console.error("API mengembalikan success: false");
+      }
+    } catch (error) {
+      console.error('❌ Error:', error);
+    } finally {
+      if (animate && btn) {
+        btn.classList.remove('loading');
+        btn.innerHTML = '🔄 Refresh Data';
+      }
+    }
+  }
+
+  // ✨ Auto-Refresh setiap 30 detik
+  function startLiveUpdates() {
+    if (liveInterval) clearInterval(liveInterval);
+    liveInterval = setInterval(() => {
+      updateDashboard(false);
+    }, 30000);
+  }
+
+  const liveRefreshBtn = document.getElementById('live-refresh-btn');
+  if (liveRefreshBtn) {
+    liveRefreshBtn.onclick = () => {
+      updateDashboard(true);
+      startLiveUpdates();
+    };
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    updateDashboard(false);
+    startLiveUpdates();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (liveInterval) clearInterval(liveInterval);
+  });
+</script>
+{% endblock %}

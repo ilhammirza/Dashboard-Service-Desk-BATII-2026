@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Service Desk L1 Dashboard{% endblock %}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #e2e8f0; --primary: #2563eb; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+      --grid: #e2e8f0; --shadow: 0 4px 12px rgba(0,0,0,0.06); --radius: 16px;
+      --star-empty: #cbd5e1; --star-filled: #fbbf24;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
+      --border: #334155; --primary: #3b82f6; --success: #34d399; --warning: #fbbf24; --danger: #f87171;
+      --grid: #334155; --shadow: 0 4px 12px rgba(0,0,0,0.4);
+      --star-empty: #475569; --star-filled: #fcd34d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 14px; }
+    html, body { height: 100%; overflow: hidden; }
+    body { 
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; 
+      background: var(--bg); color: var(--text); line-height: 1.6; 
+      font-size: 1.1rem; transition: background .3s, color .3s; display: flex; flex-direction: column;
+    }
+    
+    /* ✨ HEADER & NAVIGATION STYLES */
+    header { 
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; 
+      padding: 0.6rem 1.2rem; border-bottom: 2px solid var(--border); gap: 0.75rem; 
+      background: var(--card); flex-shrink: 0;
+    }
+    .header-left { display: flex; align-items: center; gap: 1rem; flex: 1; min-width: 0; }
+    .app-branding { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+    h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.3px; }
+    .badge { 
+      font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 99px; 
+      background: var(--bg); border: 2px solid var(--border); color: var(--muted); font-weight: 500;
+    }
+    
+    /* Navigasi Tab */
+    .main-nav {
+      display: flex; gap: 0.5rem; align-items: center;
+      margin-left: 1rem; padding-left: 1rem; border-left: 2px solid var(--border);
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .main-nav::-webkit-scrollbar { display: none; }
+    .nav-tab {
+      display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem;
+      border-radius: 8px; text-decoration: none; color: var(--muted);
+      font-size: 0.9rem; font-weight: 600; white-space: nowrap;
+      transition: all 0.2s ease; border: 2px solid transparent; background: transparent;
+    }
+    .nav-tab:hover { color: var(--text); background: var(--bg); border-color: var(--border); transform: translateY(-1px); }
+    .nav-tab.active {
+      color: #ffffff; background: var(--primary); border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+    .nav-tab svg { width: 16px; height: 16px; fill: currentColor; }
+
+    /* Controls */
+    .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    .date-range { display: flex; gap: 0.5rem; align-items: center; }
+    input, select, button { 
+      padding: 0.45rem 0.9rem; border: 2px solid var(--border); border-radius: 8px; 
+      background: var(--card); color: var(--text); font-size: 0.9rem; font-weight: 500;
+    }
+    button { cursor: pointer; background: var(--primary); color: #fff; border: none; transition: opacity .2s, transform .1s; }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-outline { background: transparent; border: 2px solid var(--border); color: var(--text); }
+    .btn-accent { background: var(--success); }
+    .loading { opacity: 0.6; pointer-events: none; }
+
+    /* Main Content Area */
+    main { flex: 1; padding: 1rem; min-height: 0; overflow-y: auto; }
+    
+    @media (max-width: 1400px) {
+      .nav-tab span.tab-text { display: none; }
+      .nav-tab { padding: 0.5rem; }
+      .main-nav { margin-left: 0.5rem; padding-left: 0.5rem; }
+    }
+    @media (min-width: 1920px) {
+      html { font-size: 16px; }
+      h1 { font-size: 1.6rem; }
+    }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <div class="app-branding">
+        <h1>📊 Monitoring Layanan TIK</h1>
+      </div>
+      
+      <nav class="main-nav">
+        <a href="{{ url_for('summary') }}" class="nav-tab {% if active_page == 'summary' %}active{% endif %}" title="Dashboard Summary">
+          <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          <span class="tab-text">Summary</span>
+        </a>
+        <a href="{{ url_for('trends') }}" class="nav-tab {% if active_page == 'trends' %}active{% endif %}" title="Distribusi & Tren">
+          <svg viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>
+          <span class="tab-text">Distribusi & Tren</span>
+        </a>
+        <a href="{{ url_for('live') }}" class="nav-tab {% if active_page == 'live' %}active{% endif %}" title="Live Metrics">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+          <span class="tab-text">Live Metrics</span>
+        </a>
+        <a href="{{ url_for('workload') }}" class="nav-tab {% if active_page == 'workload' %}active{% endif %}" title="Workload Agents">
+          <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+          <span class="tab-text">Workload Agents</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="controls">
+      {% if active_page != 'live' %}
+        <div class="date-range">
+          <input type="date" id="start-date">
+          <input type="date" id="end-date">
+          <button id="apply-btn">✅ Terapkan</button>
+        </div>
+      {% endif %}
+      
+      <button id="theme-toggle" class="btn-outline" title="Ganti Tema">🌙 Dark Mode</button>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Script Global untuk Dark Mode -->
+  <script>
+    const html = document.documentElement;
+    const themeBtn = document.getElementById('theme-toggle');
+    html.dataset.theme = localStorage.getItem('theme') || 'light';
+    
+    function updateThemeButton() {
+      if(themeBtn) themeBtn.textContent = html.dataset.theme === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+    }
+    updateThemeButton();
+
+    if(themeBtn) {
+      themeBtn.onclick = () => {
+        const next = html.dataset.theme === 'light' ? 'dark' : 'light';
+        html.dataset.theme = next;
+        localStorage.setItem('theme', next);
+        updateThemeButton();
+      };
+    }
+  </script>
+
+  <!-- ✨ SCRIPT GLOBAL: DATE RANGE PERSISTENCE -->
+  <script>
+    (function() {
+      const DATE_STORAGE_KEY = 'dashboardDateRange';
+      
+      // ✨ Dapatkan tanggal default (1 Januari tahun ini sampai hari ini)
+      function getDefaultDates() {
+        const today = new Date();
+        const thisYear = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        return {
+          start: `${thisYear}-01-01`,
+          end: `${thisYear}-${month}-${day}`
+        };
+      }
+      
+      // ✨ Muat tanggal dari localStorage, atau gunakan default jika belum ada
+      function loadDateRange() {
+        const stored = localStorage.getItem(DATE_STORAGE_KEY);
+        if (stored) {
+          try {
+            const parsed = JSON.parse(stored);
+            if (parsed.start && parsed.end) {
+              return parsed;
+            }
+          } catch (e) {
+            console.warn('Date range di localStorage korup, menggunakan default');
+          }
+        }
+        return getDefaultDates();
+      }
+      
+      // ✨ Simpan tanggal ke localStorage
+      function saveDateRange(start, end) {
+        if (start && end) {
+          localStorage.setItem(DATE_STORAGE_KEY, JSON.stringify({ start, end }));
+        }
+      }
+      
+      // ✨ Inisialisasi input tanggal saat halaman dimuat
+      function initDateRangeInputs() {
+        const startDateEl = document.getElementById('start-date');
+        const endDateEl = document.getElementById('end-date');
+        
+        // Jika tidak ada input tanggal (misal di halaman Live), keluar
+        if (!startDateEl || !endDateEl) return;
+        
+        // Muat tanggal dari localStorage
+        const dateRange = loadDateRange();
+        startDateEl.value = dateRange.start;
+        endDateEl.value = dateRange.end;
+        
+        // ✨ Simpan setiap kali user mengubah input tanggal
+        startDateEl.addEventListener('change', () => {
+          saveDateRange(startDateEl.value, endDateEl.value);
+        });
+        endDateEl.addEventListener('change', () => {
+          saveDateRange(startDateEl.value, endDateEl.value);
+        });
+        
+        console.log('📅 Date range dimuat:', dateRange.start, 's/d', dateRange.end);
+      }
+      
+      // Jalankan segera (script ini di-render sebelum script child pages)
+      initDateRangeInputs();
+    })();
+  </script>
+  
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

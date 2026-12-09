@@ -1,0 +1,555 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Summary - Service Desk L1{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root {
+    --sla-met: #10b981; --sla-breach: #ef4444; 
+    --kpi-chat: #3b82f6; --kpi-ticket: #10b981; --kpi-sla: #f59e0b; --kpi-time: #8b5cf6;
+  }
+  [data-theme="dark"] {
+    --kpi-chat: #60a5fa; --kpi-ticket: #34d399; --kpi-sla: #fbbf24; --kpi-time: #a78bfa;
+  }
+  
+  main { display: grid; grid-template-columns: 1fr; gap: 1rem; min-height: 0; overflow: hidden; }
+  @media (min-width: 1200px) { main { grid-template-columns: repeat(2, 1fr); } }
+  
+  .card { 
+    background: var(--card); border-radius: var(--radius); padding: 1.25rem; 
+    box-shadow: var(--shadow); display: flex; flex-direction: column; 
+    border: 2px solid var(--border); min-height: 0; overflow: hidden;
+  }
+  h2 { font-size: 1.4rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; font-weight: 600; }
+  
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-bottom: 0.75rem; flex-shrink: 0; }
+  .kpi { 
+    background: var(--bg); padding: 0.6rem 0.8rem; border-radius: 10px; 
+    border: 2px solid var(--border); text-align: center; position: relative; overflow: hidden;
+  }
+  .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--kpi-accent, var(--primary)); }
+  .kpi span { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
+  .kpi strong { font-size: 1.4rem; font-weight: 700; display: block; }
+  .kpi-chat strong { color: var(--kpi-chat); } .kpi-chat::before { background: var(--kpi-chat); }
+  .kpi-ticket strong { color: var(--kpi-ticket); } .kpi-ticket::before { background: var(--kpi-ticket); }
+  .kpi-sla strong { color: var(--kpi-sla); } .kpi-sla::before { background: var(--kpi-sla); }
+  .kpi-time strong { color: var(--kpi-time); } .kpi-time::before { background: var(--kpi-time); }
+  .kpi-unassigned strong { color: var(--danger); } .kpi-unassigned::before { background: var(--danger); }
+  
+  .charts-row { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 0.75rem; flex: 1; min-height: 0; }
+  @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+  
+  .chart-box { 
+    background: var(--bg); padding: 0.75rem; border-radius: 10px; border: 2px solid var(--border); 
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .chart-box.full-width { grid-column: 1 / -1; }
+  .chart-box h3 { font-size: 1rem; margin-bottom: 0.4rem; color: var(--muted); flex-shrink: 0; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; }
+  .chart-container { position: relative; flex: 1; width: 100%; min-height: 0; }
+  
+  .donut-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; z-index: 10; width: 70%; max-width: 150px;
+  }
+  .donut-center .value {
+    font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: 800; line-height: 1; display: block;
+    transition: color 0.3s ease;
+  }
+  .donut-center .label {
+    font-size: clamp(0.6rem, 0.9vw, 0.75rem); color: var(--muted); margin-top: 0.2rem;
+    text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;
+  }
+  
+  .csat-badge {
+    display: inline-block; padding: 0.35rem 0.8rem; border-radius: 20px;
+    font-size: 0.85rem; font-weight: 700; margin-top: 0.5rem;
+    text-align: center; width: 100%; box-sizing: border-box;
+  }
+  .csat-badge.good { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+  .csat-badge.warn { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+  .csat-badge.bad { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+  .chart-legend { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.75rem; flex-shrink: 0; }
+  .legend-item { display: flex; align-items: center; gap: 0.4rem; color: var(--text); font-weight: 500; }
+  .legend-dot { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 2px solid var(--card); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  
+  .chart-controls { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; flex-wrap: wrap; flex-shrink: 0; }
+  .chart-controls select { padding: 0.35rem 0.7rem; font-size: 0.85rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  
+  @media (min-width: 1920px) {
+    h2 { font-size: 1.5rem; }
+    .kpi strong { font-size: 1.6rem; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>🎫 Ticket </h2>
+  <div class="kpi-grid">
+    <div class="kpi kpi-ticket"><span>Total Ticket</span><strong id="e-total">0</strong></div>
+    <div class="kpi kpi-ticket"><span>Resolved</span><strong id="e-resolved">0</strong></div>
+    <div class="kpi kpi-sla"><span>SLA Fulfilled</span><strong id="e-sla-met">0%</strong></div>
+    <div class="kpi kpi-sla"><span>⚠️ Warning</span><strong id="e-warning">0</strong></div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-box">
+      <h3>🔢 Jenis Tiket</h3>
+      <div class="chart-container">
+        <canvas id="e-type"></canvas>
+        <div class="donut-center" id="e-type-center">
+          <span class="value" id="e-type-total">0</span>
+          <span class="label">Total</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#059669"></span>Service</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#dc2626"></span>Incident</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>Change</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⏱️ SLA</h3>
+      <div class="chart-container">
+        <canvas id="e-sla"></canvas>
+        <div class="donut-center" id="e-sla-center">
+          <span class="value">0%</span>
+          <span class="label">Fulfilled</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Fulfilled</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Breach</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⭐ CSAT Score</h3>
+      <div class="chart-container">
+        <canvas id="e-csat"></canvas>
+        <div class="donut-center" id="e-csat-center">
+          <span class="value">0%</span>
+          <span class="label">CSAT</span>
+        </div>
+      </div>
+      <div class="csat-badge" id="e-csat-badge">Menunggu data...</div>
+    </div>
+    <div class="chart-box full-width">
+      <h3>📈 Volume Ticket</h3>
+      <div class="chart-controls">
+        <select id="e-time-range">
+          <option value="hour">Per Jam</option>
+          <option value="day" selected>Per Hari</option>
+          <option value="month">Per Bulan</option>
+        </select>
+        <select id="e-aggregation">
+          <option value="sum" selected>Σ Total</option>
+          <option value="avg">⌀ Rata-rata</option>
+          <option value="median">⏗ Median</option>
+        </select>
+      </div>
+      <div class="chart-container">
+        <canvas id="e-frequency"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>💬 Chat </h2>
+  <div class="kpi-grid">
+    <div class="kpi kpi-chat"><span>Total Chat</span><strong id="c-total">0</strong></div>
+    <div class="kpi kpi-chat"><span>Assigned</span><strong id="c-assigned">0</strong></div>
+    <div class="kpi kpi-unassigned"><span>Unassigned</span><strong id="c-unassigned">0</strong></div>
+    <div class="kpi kpi-time"><span>Avg Response</span><strong id="c-avg-ans">0s</strong></div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-box">
+      <h3>📊 Status Chat</h3>
+      <div class="chart-container">
+        <canvas id="c-status"></canvas>
+        <div class="donut-center" id="c-status-center">
+          <span class="value">0%</span>
+          <span class="label">Resolved</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>Assigned</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Resolved</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>On Queue</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⏱️ Response Time</h3>
+      <div class="chart-container">
+        <canvas id="c-response"></canvas>
+        <div class="donut-center" id="c-response-center">
+          <span class="value" id="c-avg-display">0s</span>
+          <span class="label">Avg</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#10b981"></span>&lt;30s</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>30s-2m</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>&gt;2m</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⭐ CSAT Score</h3>
+      <div class="chart-container">
+        <canvas id="c-csat"></canvas>
+        <div class="donut-center" id="c-csat-center">
+          <span class="value">0%</span>
+          <span class="label">CSAT</span>
+        </div>
+      </div>
+      <div class="csat-badge" id="c-csat-badge">Menunggu data...</div>
+    </div>
+    <div class="chart-box full-width">
+      <h3>📈 Volume Chat</h3>
+      <div class="chart-controls">
+        <select id="c-time-range">
+          <option value="hour">Per Jam</option>
+          <option value="day" selected>Per Hari</option>
+          <option value="month">Per Bulan</option>
+        </select>
+        <select id="c-aggregation">
+          <option value="sum" selected>Σ Total</option>
+          <option value="avg">⌀ Rata-rata</option>
+          <option value="median">⏗ Median</option>
+        </select>
+      </div>
+      <div class="chart-container">
+        <canvas id="c-frequency"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function formatID(val) {
+    return Number(val).toLocaleString('id-ID');
+  }
+
+  function getCsatAssessment(pct) {
+    if (pct >= 80) return { text: "Sangat Baik 🤩", class: "good", color: "#10b981" };
+    if (pct >= 60) return { text: "Baik 🙂", class: "good", color: "#10b981" };
+    if (pct >= 40) return { text: "Cukup 😐", class: "warn", color: "#f59e0b" };
+    return { text: "Perlu Perbaikan 😟", class: "bad", color: "#ef4444" };
+  }
+
+  function updateDonutCenterText(centerId, value, isPercent = false, customColor = null) {
+    const el = document.getElementById(centerId);
+    if (!el) return;
+    const v = el.querySelector('.value');
+    if (v) {
+      v.textContent = isPercent ? `${Number(value).toFixed(1)}%` : formatID(Number(value));
+      if (customColor) v.style.color = customColor;
+    }
+  }
+
+  function getResolvedChartColors() {
+    const s = getComputedStyle(document.documentElement);
+    return { grid: s.getPropertyValue('--grid').trim(), muted: s.getPropertyValue('--muted').trim() };
+  }
+
+  const donutOptions = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleFont: { size: 13, weight: 'bold' },
+        bodyFont: { size: 12 },
+        padding: 12, cornerRadius: 8, displayColors: true, boxPadding: 4,
+        callbacks: {
+          label: (ctx) => {
+            const value = ctx.parsed;
+            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return ` ${ctx.label}: ${pct}%`;
+          }
+        }
+      }
+    },
+    cutout: '70%'
+  };
+
+  const barChartOptions = {
+    responsive: true, maintainAspectRatio: false,
+    hover: { mode: 'index', intersect: false },
+    plugins: { 
+      legend: { display: false }, 
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, padding: 12, cornerRadius: 8,
+        mode: 'index', intersect: false,
+        callbacks: { label: (ctx) => ` ${ctx.label}: ${formatID(ctx.parsed.y || 0)}` }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: () => getResolvedChartColors().muted, font: { size: 11 } }, border: { display: false }, barPercentage: 0.6, categoryPercentage: 0.8 },
+      y: { grid: { color: () => getResolvedChartColors().grid, lineWidth: 1.5, drawBorder: false }, ticks: { color: () => getResolvedChartColors().muted, font: { size: 11 }, callback: (val) => formatID(val) }, beginAtZero: true, border: { display: false } }
+    }
+  };
+
+  const stackedBarChartOptions = {
+    responsive: true, maintainAspectRatio: false,
+    hover: { mode: 'index', intersect: false },
+    plugins: { 
+      legend: { display: true, position: 'top', labels: { color: () => getResolvedChartColors().muted, font: { size: 11 }, boxWidth: 12, padding: 10 } },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, padding: 12, cornerRadius: 8, displayColors: true, boxPadding: 4,
+        mode: 'index', intersect: false,
+        callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${formatID(ctx.parsed.y || 0)}` }
+      }
+    },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { color: () => getResolvedChartColors().muted, font: { size: 11 } }, border: { display: false }, barPercentage: 0.6, categoryPercentage: 0.8 },
+      y: { stacked: true, grid: { color: () => getResolvedChartColors().grid, lineWidth: 1.5, drawBorder: false }, ticks: { color: () => getResolvedChartColors().muted, font: { size: 11 }, callback: (val) => formatID(val) }, beginAtZero: true, border: { display: false } }
+    }
+  };
+
+  let charts = {};
+  let currentData = null;
+
+  function buildVolumeChartData(volumeData, range, aggregation, avgMedianData) {
+    const years = Object.keys(volumeData).sort();
+    let labels = [], size = 0;
+    if (range === 'hour') { size = 24; labels = Array.from({length: 24}, (_, i) => `${i}:00`); }
+    else if (range === 'day') { size = 7; labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']; }
+    else if (range === 'month') { size = 12; labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']; }
+    
+    if (aggregation === 'sum') {
+      const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+      const datasets = years.map((year, i) => ({
+        label: year,
+        data: volumeData[year] || new Array(size).fill(0),
+        backgroundColor: colors[i % colors.length] + 'cc',
+        borderColor: colors[i % colors.length],
+        borderWidth: 1, borderRadius: 4
+      }));
+      return { labels, datasets, type: 'stacked' };
+    }
+    
+    const dataKey = aggregation === 'avg' ? 'avg' : 'median';
+    const aggregatedData = (avgMedianData && avgMedianData[range] && avgMedianData[range][dataKey]) || new Array(size).fill(0);
+    const color = aggregation === 'avg' ? 'rgba(59,130,246,0.85)' : 'rgba(139,92,246,0.85)';
+    const borderColor = aggregation === 'avg' ? '#3b82f6' : '#8b5cf6';
+    
+    return {
+      labels,
+      datasets: [{ label: aggregation === 'avg' ? '⌀ Rata-rata' : '⏗ Median', data: aggregatedData, backgroundColor: color, borderColor: borderColor, borderWidth: 2, borderRadius: 6 }],
+      type: 'single'
+    };
+  }
+
+  function renderCsatChart(canvasId, centerId, badgeId, percentage) {
+    const pct = parseFloat(percentage) || 0;
+    const assessment = getCsatAssessment(pct);
+    
+    if (charts[canvasId]) charts[canvasId].destroy();
+
+    charts[canvasId] = new Chart(document.getElementById(canvasId), {
+      type: 'doughnut',
+      data: {
+        labels: ['Positif', 'Sisa'],
+        datasets: [{
+          data: [pct, 100 - pct],
+          backgroundColor: [assessment.color, 'rgba(148, 163, 184, 0.15)'],
+          borderWidth: 0,
+          hoverOffset: 4
+        }]
+      },
+      options: {
+        ...donutOptions,
+        cutout: '75%',
+        plugins: {
+          ...donutOptions.plugins,
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ctx.dataIndex === 0 ? ` Skor CSAT: ${pct.toFixed(1)}%` : null
+            }
+          }
+        }
+      }
+    });
+
+    updateDonutCenterText(centerId, pct, true, assessment.color);
+    
+    const badgeEl = document.getElementById(badgeId);
+    if (badgeEl) {
+      badgeEl.textContent = assessment.text;
+      badgeEl.className = `csat-badge ${assessment.class}`;
+    }
+  }
+
+  function initCharts(data) {
+    currentData = data;
+    
+    const slaColors = ['#10b981', '#ef4444'];
+    const typeColors = ['#059669', '#dc2626', '#3b82f6'];
+    const respColors = ['#10b981','#f59e0b','#ef4444'];
+    const statusColors = ['#3b82f6', '#10b981', '#f59e0b'];
+    
+    Object.values(charts).forEach(c => c?.destroy());
+    charts = {};
+    
+    // 1. Render CSAT Charts
+    renderCsatChart('e-csat', 'e-csat-center', 'e-csat-badge', data.email.csat_percentage);
+    renderCsatChart('c-csat', 'c-csat-center', 'c-csat-badge', data.chat.csat_percentage);
+    
+    // 2. Chart Status Chat
+    // ✨ PERBAIKAN: Gunakan jumlah total dari ketiga irisan chart sebagai denominator
+    // agar persentase di tengah donat SAMA PERSIS dengan persentase di tooltip hover.
+    const chatChartTotal = (data.chat.assigned || 0) + (data.chat.resolved || 0) + (data.chat.missed || 0);
+    const chatResolvedPct = chatChartTotal > 0 ? ((data.chat.resolved / chatChartTotal) * 100).toFixed(1) : 0;
+    
+    charts.cStatus = new Chart(document.getElementById('c-status'), { 
+      type: 'doughnut', 
+      data: { 
+        labels: ['Assigned', 'Resolved', 'On Queue'], 
+        datasets: [{ data: [data.chat.assigned, data.chat.resolved, data.chat.missed], backgroundColor: statusColors, borderWidth: 0, hoverOffset: 10 }] 
+      }, 
+      options: donutOptions 
+    });
+    updateDonutCenterText('c-status-center', chatResolvedPct, true);
+    
+    // 3. Chart Response Time
+    const responseDist = data.chat.responseDist || [0, 0, 0];
+    charts.cResp = new Chart(document.getElementById('c-response'), { 
+      type: 'doughnut', 
+      data: { labels: ['<30s','30s-2m','>2m'], datasets: [{ data: responseDist, backgroundColor: respColors, borderWidth: 0, hoverOffset: 10 }] }, 
+      options: donutOptions 
+    });
+    document.getElementById('c-avg-display').textContent = data.chat.avgAns;
+    
+    // 4. Chart SLA
+    const slaOkCount = data.email.sla_ok_count || 0;
+    const slaBreachCount = data.email.sla_breach_count || 0;
+    const slaTotal = slaOkCount + slaBreachCount;
+    const slaMetPct = slaTotal > 0 ? ((slaOkCount / slaTotal) * 100).toFixed(1) : 0;
+
+    charts.eSla = new Chart(document.getElementById('e-sla'), {
+      type: 'doughnut',
+      data: { labels: ['Fulfilled', 'Breach'], datasets: [{ data: [slaOkCount, slaBreachCount], backgroundColor: slaColors, borderWidth: 0, hoverOffset: 10 }] },
+      options: donutOptions
+    });
+    updateDonutCenterText('e-sla-center', slaMetPct, true);
+    
+    // 5. Chart Jenis Tiket
+    charts.eType = new Chart(document.getElementById('e-type'), {
+      type: 'doughnut',
+      data: { labels: ['Service','Incident','Change'], datasets: [{ data: data.email.types, backgroundColor: typeColors, borderWidth: 0, hoverOffset: 10 }] },
+      options: donutOptions
+    });
+    updateDonutCenterText('e-type-center', data.email.total, false);
+    
+    // 6. Update Text KPI
+    document.getElementById('e-sla-met').textContent = `${slaMetPct}%`;
+    document.getElementById('e-warning').textContent = formatID(slaBreachCount);
+    
+    // 7. Chart Volume
+    const eRange = document.getElementById('e-time-range').value;
+    const eAgg = document.getElementById('e-aggregation').value;
+    const eChartData = buildVolumeChartData(data.email.volume[eRange] || {}, eRange, eAgg, data.email.avg_median);
+    charts.eFreq = new Chart(document.getElementById('e-frequency'), { type: 'bar', data: { labels: eChartData.labels, datasets: eChartData.datasets }, options: eChartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions });
+    
+    const cRange = document.getElementById('c-time-range').value;
+    const cAgg = document.getElementById('c-aggregation').value;
+    const cChartData = buildVolumeChartData(data.chat.volume[cRange] || {}, cRange, cAgg, data.chat.avg_median);
+    charts.cFreq = new Chart(document.getElementById('c-frequency'), { type: 'bar', data: { labels: cChartData.labels, datasets: cChartData.datasets }, options: cChartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions });
+    
+    // 8. Update Angka KPI Cards
+    document.getElementById('c-total').textContent = formatID(data.chat.total);
+    document.getElementById('c-assigned').textContent = formatID(data.chat.assigned);
+    document.getElementById('c-unassigned').textContent = formatID(data.chat.missed);
+    document.getElementById('c-avg-ans').textContent = data.chat.avgAns;
+    document.getElementById('e-total').textContent = formatID(data.email.total);
+    document.getElementById('e-resolved').textContent = formatID(data.email.resolved);
+  }
+
+  function setupChartControls() {
+    const eRangeSelect = document.getElementById('e-time-range');
+    const eAggSelect = document.getElementById('e-aggregation');
+    const cRangeSelect = document.getElementById('c-time-range');
+    const cAggSelect = document.getElementById('c-aggregation');
+    
+    function updateEmailChart() {
+      if (!currentData) return;
+      const chartData = buildVolumeChartData(currentData.email.volume[eRangeSelect.value] || {}, eRangeSelect.value, eAggSelect.value, currentData.email.avg_median);
+      charts.eFreq.data = { labels: chartData.labels, datasets: chartData.datasets };
+      charts.eFreq.options = chartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions;
+      charts.eFreq.update();
+    }
+    
+    function updateChatChart() {
+      if (!currentData) return;
+      const chartData = buildVolumeChartData(currentData.chat.volume[cRangeSelect.value] || {}, cRangeSelect.value, cAggSelect.value, currentData.chat.avg_median);
+      charts.cFreq.data = { labels: chartData.labels, datasets: chartData.datasets };
+      charts.cFreq.options = chartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions;
+      charts.cFreq.update();
+    }
+    
+    if(eRangeSelect) eRangeSelect.addEventListener('change', updateEmailChart);
+    if(eAggSelect) eAggSelect.addEventListener('change', updateEmailChart);
+    if(cRangeSelect) cRangeSelect.addEventListener('change', updateChatChart);
+    if(cAggSelect) cAggSelect.addEventListener('change', updateChatChart);
+  }
+
+  async function loadData(animate = true) {
+    const btn = document.getElementById('apply-btn');
+    const startDate = document.getElementById('start-date');
+    const endDate = document.getElementById('end-date');
+
+    if (!startDate || !endDate) return;
+
+    if(animate && btn) { 
+      btn.classList.add('loading'); 
+      btn.textContent = '⏳ Memuat...'; 
+      btn.disabled = true; 
+    }
+
+    try {
+      const response = await fetch(`/api/dashboard-data?start=${startDate.value}&end=${endDate.value}`);
+      if (!response.ok) throw new Error('Gagal mengambil data dari server');
+      const data = await response.json();
+      initCharts(data);
+    } catch (error) {
+      console.error('❌ Error:', error);
+      alert('Gagal terhubung ke database.');
+    } finally {
+      if(animate && btn) { 
+        btn.classList.remove('loading'); 
+        btn.textContent = '✅ Terapkan'; 
+        btn.disabled = false; 
+      }
+    }
+  }
+
+  const applyBtn = document.getElementById('apply-btn');
+  if (applyBtn) applyBtn.onclick = () => loadData(true);
+
+  (function initSummary() {
+    const startDateEl = document.getElementById('start-date');
+    const endDateEl = document.getElementById('end-date');
+    if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+      loadData(false);
+      setupChartControls();
+    } else {
+      setTimeout(() => {
+        if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+          loadData(false);
+          setupChartControls();
+        }
+      }, 50);
+    }
+  })();
+  
+  window.addEventListener('resize', () => {
+    setTimeout(() => { Object.values(charts).forEach(c => c?.resize()); }, 100);
+  });
+</script>
+{% endblock %}

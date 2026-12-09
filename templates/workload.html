@@ -1,0 +1,1148 @@
+{% extends "base.html" %}
+
+{% block title %}Workload Agents - Service Desk L1{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root {
+    --active-bg: #eff6ff; --highlight: #dbeafe;
+    --duty-ticket: #4F46E5; --duty-chat: #10B981; --duty-shift: #F59E0B;
+    --sla-met: #10b981; --sla-breach: #ef4444; --l1: #3b82f6; --l2: #8b5cf6; --l3: #ec4899;
+    --star-empty: #cbd5e1; --star-filled: #fbbf24;
+    --chart-assigned: #2563eb; --chart-resolved: #10b981; --chart-progress: #f59e0b;
+  }
+  [data-theme="dark"] {
+    --active-bg: #1e3a8a; --highlight: #1e3a8a;
+    --star-empty: #475569; --star-filled: #fcd34d;
+    --chart-assigned: #3b82f6; --chart-resolved: #34d399; --chart-progress: #fbbf24;
+  }
+
+  main {
+    padding: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  .dashboard-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1.2fr;
+    gap: 0.6rem;
+    padding: 0.6rem;
+    min-height: 0;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 0.85rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    min-height: 0;
+  }
+
+  h2 {
+    font-size: 1.05rem;
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--text);
+    flex-shrink: 0;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+  h3 { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.3rem; flex-shrink: 0; text-align: center; }
+
+  .workload-card-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    padding-bottom: 0.3rem;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 0.6rem;
+  }
+
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; flex-shrink: 0; gap: 0.5rem; }
+  
+  .ranking-header-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  
+  .period-summary {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  
+  .summary-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    white-space: nowrap;
+  }
+  
+  .summary-badge.ticket {
+    background: rgba(79, 70, 229, 0.1);
+    border-color: rgba(79, 70, 229, 0.3);
+    color: var(--duty-ticket);
+  }
+  
+  .summary-badge.chat {
+    background: rgba(16, 185, 129, 0.1);
+    border-color: rgba(16, 185, 129, 0.3);
+    color: var(--duty-chat);
+  }
+  
+  [data-theme="dark"] .summary-badge.ticket {
+    background: rgba(99, 102, 241, 0.15);
+    border-color: rgba(99, 102, 241, 0.4);
+    color: #a5b4fc;
+  }
+  
+  [data-theme="dark"] .summary-badge.chat {
+    background: rgba(52, 211, 153, 0.15);
+    border-color: rgba(52, 211, 153, 0.4);
+    color: #6ee7b7;
+  }
+  
+  .summary-badge strong {
+    font-weight: 700;
+    font-size: 0.75rem;
+  }
+
+  .search-box { display: flex; gap: 0.3rem; align-items: center; flex-shrink: 0; }
+  .search-box input { width: 110px; }
+  .sort-tabs { display: flex; gap: 0.3rem; margin-bottom: 0.4rem; flex-wrap: wrap; flex-shrink: 0; }
+  .btn-tab {
+    background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+    font-size: 0.7rem; padding: 0.2rem 0.5rem; cursor: pointer; border-radius: 4px;
+    white-space: nowrap; display: flex; align-items: center; gap: 0.2rem;
+  }
+  .btn-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .table-scroll-wrapper {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    margin-bottom: 0.5rem;
+  }
+
+  .table-scroll-wrapper::-webkit-scrollbar { width: 6px; }
+  .table-scroll-wrapper::-webkit-scrollbar-track { background: var(--bg); border-radius: 3px; }
+  .table-scroll-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .table-scroll-wrapper::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  .ranking-table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    font-size: 0.75rem; 
+    table-layout: fixed; 
+  }
+  
+  .ranking-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--card);
+  }
+  
+  .ranking-table th { 
+    padding: 0.35rem 0.3rem; 
+    text-align: left; 
+    border-bottom: 2px solid var(--border); 
+    color: var(--muted); 
+    font-weight: 600; 
+    cursor: pointer;
+    background: var(--card);
+  }
+  .ranking-table th.center { text-align: center; }
+  .ranking-table td { 
+    padding: 0.3rem; 
+    border-bottom: 1px solid var(--border); 
+    overflow: hidden; 
+    text-overflow: ellipsis; 
+    white-space: nowrap; 
+  }
+  .ranking-table td.center { text-align: center; }
+  .ranking-table tr:hover { background: var(--bg); }
+  .ranking-table tr.active-agent { background: var(--highlight); font-weight: 600; }
+  
+  .rank-badge {
+    display: inline-flex; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--border); align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 700; color: var(--muted);
+  }
+  .rank-1 { background: #fde047; color: #854d0e; }
+  .rank-2 { background: #e2e8f0; color: #475569; }
+  .rank-3 { background: #fdba74; color: #9a3412; }
+  .workload-badge {
+    font-size: 0.7rem; padding: 0.1rem 0.45rem; border-radius: 5px;
+    background: var(--warning); color: #fff; font-weight: 600;
+    display: inline-block; min-width: 36px; text-align: center;
+  }
+
+  .workload-bar-chart { margin-top: 0.5rem; flex-shrink: 0; }
+  .workload-bar-chart .chart-wrap { height: 150px; position: relative; }
+
+  .rapport-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; margin-bottom: 0.5rem; }
+  .stat-box { background: var(--bg); padding: 0.4rem; border-radius: 6px; border: 1px solid var(--border); text-align: center; }
+  .stat-box span { display: block; font-size: 0.65rem; color: var(--muted); margin-bottom: 0.1rem; text-transform: uppercase; }
+  .stat-box strong { font-size: 1rem; font-weight: 600; color: var(--text); }
+  .chart-wrap { flex: 1; min-height: 0; position: relative; }
+
+  .selected-agent-banner {
+    background: linear-gradient(135deg, var(--primary), #3b82f6);
+    color: #fff; padding: 0.6rem 0.8rem; border-radius: 8px;
+    margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.6rem;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25); flex-shrink: 0;
+  }
+  .selected-agent-rank {
+    display: inline-flex; width: 32px; height: 32px; border-radius: 50%;
+    align-items: center; justify-content: center; font-size: 0.9rem;
+    font-weight: 800; flex-shrink: 0;
+    background: rgba(255,255,255,0.25); color: #fff;
+    border: 2px solid rgba(255,255,255,0.4);
+  }
+  .selected-agent-rank.gold { background: #fde047; color: #854d0e; border-color: #fbbf24; }
+  .selected-agent-rank.silver { background: #e2e8f0; color: #475569; border-color: #cbd5e1; }
+  .selected-agent-rank.bronze { background: #fdba74; color: #9a3412; border-color: #fb923c; }
+  .selected-agent-info { flex: 1; min-width: 0; }
+  .selected-agent-label {
+    font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.5px;
+    opacity: 0.85; font-weight: 500;
+  }
+  .selected-agent-name {
+    font-size: 1.1rem; font-weight: 700; letter-spacing: -0.3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2;
+  }
+
+  /* ✨ PERUBAHAN: Container chart workload agar proporsional dengan SLA chart */
+  .workload-chart-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    gap: 1rem;
+    padding: 0.5rem 0;
+  }
+
+  .workload-chart-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 1 / 1;
+    max-height: 360px; /* Membatasi tinggi agar setara dengan SLA chart */
+  }
+
+  /* ✨ PERUBAHAN: Legend tidak intrusive di bawah chart */
+  .workload-legend-bottom {
+    display: flex;
+    justify-content: center;
+    gap: 1.5rem;
+    flex-shrink: 0;
+    padding: 0.6rem 1.2rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .workload-legend-bottom .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--text);
+    font-weight: 500;
+    opacity: 0.85;
+    white-space: nowrap;
+  }
+
+  .workload-legend-bottom .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .empty-duties-notice {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-style: italic;
+    z-index: 5;
+    pointer-events: none;
+    background: var(--card);
+    padding: 0.5rem 0.8rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  .details-col { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; }
+  .details-col .card { flex: 1; min-height: 0; }
+  .kpi-row { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; flex-shrink: 0; }
+  .kpi-tag {
+    background: var(--bg); padding: 0.3rem 0.5rem; border-radius: 6px;
+    border: 1px solid var(--border); font-size: 0.7rem; flex: 1; text-align: center;
+  }
+  .kpi-tag span { color: var(--muted); font-size: 0.6rem; display: block; margin-bottom: 0.08rem; }
+  .kpi-tag strong { font-size: 0.9rem; color: var(--text); }
+  .kpi-tag.assigned strong { color: var(--chart-assigned); }
+  .kpi-tag.resolved strong { color: var(--chart-resolved); }
+  .kpi-tag.progress strong { color: var(--chart-progress); }
+
+  .perf-charts-row { display: flex; gap: 0.3rem; flex: 1; min-height: 0; }
+  .chart-col.main { flex: 2; display: flex; flex-direction: column; min-height: 0; }
+  .chart-col.main .chart-wrap { flex: 1; }
+  .chart-col.small { flex: 1; display: flex; flex-direction: column; gap: 0.3rem; min-height: 0; }
+  .chart-col.small .chart-wrap { flex: 1; min-height: 0; }
+
+  .chat-charts-row { display: flex; flex-direction: row; gap: 0.3rem; flex: 1; min-height: 0; }
+  .chat-charts-row .chart-col { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .chat-charts-row .chart-wrap { flex: 1; min-height: 0; }
+
+  .donut-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; z-index: 10; width: 70%; max-width: 160px;
+  }
+  .donut-center .value {
+    font-size: 1.6rem; font-weight: 800; line-height: 1.1;
+    display: block; max-width: 90%; margin: 0 auto;
+  }
+  .donut-center .label {
+    font-size: 0.65rem; color: var(--muted); margin-top: 0.15rem;
+    text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600;
+  }
+  .donut-center.good .value { color: var(--success); }
+  .donut-center.warn .value { color: var(--warning); }
+  .donut-center.bad .value { color: var(--danger); }
+  .donut-center.neutral .value { color: var(--text); }
+
+  #workload-center .value { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.5px; }
+  #workload-center .label { font-size: 0.75rem; font-weight: 600; margin-top: 0.3rem; }
+
+  .donut-stars { display: flex; gap: 2px; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+  .star { display: inline-block; width: 1em; height: 1em; position: relative; }
+  .star svg { width: 100%; height: 100%; display: block; }
+  .star .star-back { fill: var(--star-empty); }
+  .star .star-front { fill: var(--star-filled); clip-path: inset(0 100% 0 0); transition: clip-path 0.2s ease; }
+  .star.filled .star-front { clip-path: inset(0 0 0 0); }
+  .star.half .star-front { clip-path: inset(0 50% 0 0); }
+
+  .mini-legend { display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap; margin-top: 0.35rem; font-size: 0.65rem; flex-shrink: 0; }
+  .mini-legend .legend-dot { width: 11px; height: 11px; border-radius: 3px; }
+
+  .loading { opacity: 0.4; pointer-events: none; }
+  .match-indicator { font-size: 0.65rem; color: var(--primary); margin-left: 0.2rem; display: none; }
+  .match-indicator.show { display: inline; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+  <section class="card">
+    <div class="card-header">
+      <div class="ranking-header-group">
+        <h2>🏆 Ranking Agent</h2>
+        <div class="period-summary" title="Total tiket & chat pada periode yang dipilih">
+          <span class="summary-badge ticket">🎫 <strong id="period-total-ticket">0</strong></span>
+          <span class="summary-badge chat">💬 <strong id="period-total-chat">0</strong></span>
+        </div>
+      </div>
+      <div class="search-box">
+        <input type="text" id="agent-search" placeholder="Cari...">
+        <button id="search-btn">🔍</button>
+        <span class="match-indicator" id="match-info"></span>
+      </div>
+    </div>
+    <div class="sort-tabs">
+      <button class="btn-tab active" data-sort="ticket">🎫 Tiket</button>
+      <button class="btn-tab" data-sort="chat">💬 Chat</button>
+      <button class="btn-tab" data-sort="resp">⏱️ Resp</button>
+      <button class="btn-tab" data-sort="rating">⭐ Rating</button>
+      <button class="btn-tab" data-sort="sla">🎫 SLA</button>
+      <button class="btn-tab" data-sort="workload">⚡ Workload</button>
+    </div>
+    
+    <div class="table-scroll-wrapper">
+      <table class="ranking-table">
+        <thead id="ranking-head"></thead>
+        <tbody id="ranking-body"></tbody>
+      </table>
+    </div>
+    
+    <div class="workload-bar-chart">
+      <h3>📊 Distribusi Penugasan</h3>
+      <div class="chart-wrap">
+        <canvas id="workload-category-chart"></canvas>
+        <div class="empty-duties-notice" id="cat-empty-notice">Data piket belum tersedia</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="workload-card-title">⚡ Workload</h2>
+
+    <div class="selected-agent-banner" id="selected-agent-banner">
+      <span class="selected-agent-rank" id="sa-rank">-</span>
+      <div class="selected-agent-info">
+        <div class="selected-agent-label">Agent Dipilih</div>
+        <div class="selected-agent-name" id="sa-name">-</div>
+      </div>
+    </div>
+
+    <div class="rapport-stats" id="rapport-stats">
+      <div class="stat-box"><span>Chat Done</span><strong id="r-chat">0</strong></div>
+      <div class="stat-box"><span>Tiket Done</span><strong id="r-ticket">0</strong></div>
+      <div class="stat-box"><span>Workload</span><strong id="r-workload">0.0</strong></div>
+      <div class="stat-box"><span>Duty</span><strong id="r-duty-count">0</strong></div>
+    </div>
+
+    <h3>Komposisi Beban Kerja</h3>
+    <!-- ✨ PERUBAHAN: Layout chart dan legend yang proporsional -->
+    <div class="workload-chart-container">
+      <div class="workload-chart-wrapper">
+        <canvas id="workload-chart"></canvas>
+        <div class="donut-center" id="workload-center">
+          <span class="value">0.0</span>
+          <span class="label">Total</span>
+        </div>
+        <div class="empty-duties-notice" id="workload-empty-notice">Data piket belum tersedia</div>
+      </div>
+      
+      <!-- Legend yang elegan dan tidak intrusive -->
+      <div class="workload-legend-bottom">
+        <div class="legend-item">
+          <span class="legend-dot" style="background: var(--duty-ticket);"></span>
+          <span>Piket Tiket</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background: var(--duty-chat);"></span>
+          <span>Piket Chat</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background: var(--duty-shift);"></span>
+          <span>Piket Shift</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="details-col">
+    <section class="card">
+      <h2>🎫 Performa Tiket</h2>
+      <div class="kpi-row" id="ticket-kpi"></div>
+      <div class="perf-charts-row">
+        <div class="chart-col main">
+          <h3>⏱️ SLA Response</h3>
+          <div class="chart-wrap">
+            <canvas id="ticket-sla-chart"></canvas>
+            <div class="donut-center" id="ticket-sla-center">
+              <span class="value">0%</span>
+              <span class="label">SLA Fulfilled</span>
+            </div>
+          </div>
+        </div>
+        <div class="chart-col.small">
+          <div class="chart-wrap">
+            <canvas id="ticket-fb-chart"></canvas>
+            <div class="donut-center" id="ticket-fb-center">
+              <span class="value">0.0</span>
+            </div>
+          </div>
+          <div class="donut-stars" id="ticket-stars" style="margin-top:0.3rem; margin-bottom:0.3rem;"></div>
+          <div class="chart-wrap">
+            <canvas id="ticket-dist-chart"></canvas>
+            <div class="donut-center" id="ticket-dist-center">
+              <span class="value">0%</span>
+              <span class="label">Resolved</span>
+            </div>
+          </div>
+          <div class="mini-legend">
+            <div class="legend-item"><span class="legend-dot" style="background:var(--chart-assigned)"></span>Assigned</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--chart-resolved)"></span>Resolved</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--chart-progress)"></span>On Progress</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>💬 Performa Chat</h2>
+      <div class="kpi-row" id="chat-kpi"></div>
+      <div class="chat-charts-row">
+        <div class="chart-col">
+          <div class="chart-wrap">
+            <canvas id="chat-fb-chart"></canvas>
+            <div class="donut-center" id="chat-fb-center">
+              <span class="value">0.0</span>
+            </div>
+          </div>
+          <div class="donut-stars" id="chat-stars" style="margin-top:0.3rem; margin-bottom:0;"></div>
+        </div>
+        <div class="chart-col">
+          <div class="chart-wrap">
+            <canvas id="chat-dist-chart"></canvas>
+            <div class="donut-center" id="chat-dist-center">
+              <span class="value">0%</span>
+              <span class="label">Completed</span>
+            </div>
+          </div>
+          <div class="mini-legend" style="margin-top:0.2rem;">
+            <div class="legend-item"><span class="legend-dot" style="background:var(--chart-assigned)"></span>Assigned</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--chart-resolved)"></span>Completed</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--chart-progress)"></span>On Progress</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // === HELPER FUNCTIONS ===
+  
+  // ✨ FUNGSI BARU: Khusus untuk angka yang HARUS punya 2 desimal (Rating, SLA, Workload)
+  function formatDecimal(val) {
+    if (val === undefined || val === null || val === '') return '0,00';
+    const num = Number(val);
+    if (isNaN(num)) return '0,00';
+    return num.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Fungsi untuk angka BULAT (Jumlah tiket, dll)
+  function formatID(val) {
+    if (val === undefined || val === null || isNaN(val)) return '0';
+    return Number(val).toLocaleString('id-ID', { maximumFractionDigits: 0 });
+  }
+
+  // ✨ FUNGSI BARU: Konversi detik ke format "Xm Ys" (menit dan detik)
+  function formatSecondsToMinutes(seconds) {
+    if (seconds === undefined || seconds === null || seconds === '') return '0s';
+    const num = Number(seconds);
+    if (isNaN(num) || num < 0) return '0s';
+    
+    const totalSeconds = Math.round(num);
+    const minutes = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    
+    if (minutes === 0) {
+      return `${secs}s`;
+    } else {
+      return `${minutes}m ${secs}s`;
+    }
+  }
+
+  function calcRatingAvg(rating) {
+    const total = rating.reduce((a,b)=>a+b,0);
+    return total ? (rating.reduce((s,c,i)=>s+c*(i+1),0)/total).toFixed(2) : '0.00';
+  }
+  
+  function createStar(filled=false, half=false) {
+    const s = document.createElement('span');
+    s.className = `star ${filled?'filled':''} ${half?'half':''}`;
+    s.innerHTML = `<svg viewBox="0 0 24 24"><path class="star-back" d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/><path class="star-front" d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>`;
+    return s;
+  }
+  
+  function renderStars(containerId, avg) {
+    const container = document.getElementById(containerId); 
+    if(!container) return;
+    container.innerHTML = '';
+    const full = Math.floor(avg), hasHalf = avg % 1 >= 0.5;
+    for(let i=0; i<5; i++) container.appendChild(createStar(i<full, !hasHalf?false:i===full&&hasHalf));
+  }
+  
+  function updateDonutCenter(centerId, value, isPercent=false, type='rating') {
+    const el = document.getElementById(centerId); 
+    if(!el) return;
+    const v = el.querySelector('.value'); 
+    if(v) {
+      v.textContent = isPercent ? `${value}%` : value;
+      el.className = 'donut-center';
+      if(type === 'rating') { 
+        const n = parseFloat(value); 
+        el.classList.add(n>=4?'good':n>=3?'warn':'bad'); 
+      }
+      else if(type === 'sla' || type === 'percent') { 
+        const n = parseFloat(value); 
+        el.classList.add(n>=90?'good':n>=75?'warn':'bad'); 
+      }
+      else if (type === 'workload') {
+        el.classList.add('neutral');
+      }
+      else el.classList.add('neutral');
+    }
+  }
+
+  // === THEME ===
+  function applyThemeColors() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const muted = isDark ? '#94a3b8' : '#64748b';
+    const grid = isDark ? '#334155' : '#e2e8f0';
+    Object.values(charts).forEach(c => {
+      if(!c) return;
+      if(c.options.plugins?.legend?.labels) c.options.plugins.legend.labels.color = muted;
+      if(c.options.scales) {
+        if(c.options.scales.x?.ticks) c.options.scales.x.ticks.color = muted;
+        if(c.options.scales.y?.grid) c.options.scales.y.grid.color = grid;
+        if(c.options.scales.y?.ticks) c.options.scales.y.ticks.color = muted;
+      }
+      c.update('none');
+    });
+  }
+
+  const themeObserver = new MutationObserver(() => { applyThemeColors(); });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // === STATE ===
+  let agents = [], selectedAgentId = 0, sortCriteria = 'ticket', charts = {};
+  let searchQuery = '', searchIndex = 0, searchMatches = [];
+
+  async function fetchWorkloadData() {
+    const startDateEl = document.getElementById('start-date');
+    const endDateEl = document.getElementById('end-date');
+    const start = startDateEl ? startDateEl.value : '';
+    const end = endDateEl ? endDateEl.value : '';
+
+    try {
+      const response = await fetch(`/api/workload-data?start=${start}&end=${end}`);
+      if (!response.ok) throw new Error('Gagal mengambil data workload');
+
+      const result = await response.json();
+      return result.agents || [];
+    } catch (error) {
+      console.error('❌ Error fetch workload:', error);
+      alert('Gagal memuat data workload.');
+      return [];
+    }
+  }
+
+  function updatePeriodSummary() {
+    const totalTicket = agents.reduce((sum, a) => sum + (a.ticketAssigned || 0), 0);
+    const totalChat = agents.reduce((sum, a) => sum + (a.chatAssigned || 0), 0);
+    
+    document.getElementById('period-total-ticket').textContent = formatID(totalTicket);
+    document.getElementById('period-total-chat').textContent = formatID(totalChat);
+  }
+
+  // === RENDER FUNCTIONS ===
+  function renderRanking() {
+    const sorted = [...agents].sort((a, b) => {
+      if (sortCriteria === 'chat') return (b.chatCompleted || 0) - (a.chatCompleted || 0);
+      if (sortCriteria === 'ticket') return (b.ticketResolved || 0) - (a.ticketResolved || 0);
+      if (sortCriteria === 'resp') return (a.avgChatResp || 0) - (b.avgChatResp || 0);
+      if (sortCriteria === 'rating') return parseFloat(b.avgRating || 0) - parseFloat(a.avgRating || 0);
+      if (sortCriteria === 'sla') return parseFloat(b.ticketSLA || 0) - parseFloat(a.ticketSLA || 0);
+      if (sortCriteria === 'workload') return parseFloat(b.workload || 0) - parseFloat(a.workload || 0);
+      return 0;
+    });
+
+    const headers = {
+      chat: ['#', 'Agent', '💬 Completed', 'Avg Resp'],
+      ticket: ['#', 'Agent', '🎫 Resolved', 'Avg Resp'],
+      resp: ['#', 'Agent', '⏱️ Chat', '⏱️ Tiket'],
+      rating: ['#', 'Agent', '⭐ Avg Rating'],
+      sla: ['#', 'Agent', '🎫 SLA %'],
+      workload: ['#', 'Agent', '⚡ Score']
+    };
+    const isCenter = ['workload', 'rating', 'sla', 'chat', 'ticket'].includes(sortCriteria);
+    const headerCols = headers[sortCriteria];
+    document.getElementById('ranking-head').innerHTML = `<tr>${headerCols.map((h, i) => `<th class="${isCenter && i===2 ? 'center' : ''}">${h}</th>`).join('')}</tr>`;
+
+    document.getElementById('ranking-body').innerHTML = sorted.map((a, idx) => {
+      const rankClass = idx < 3 ? `rank-${idx+1}` : '', activeClass = a.id === selectedAgentId ? 'active-agent' : '';
+      let cells = [`<td><span class="rank-badge ${rankClass}">${idx+1}</span></td>`, `<td title="${a.name}">${a.name}</td>`];
+
+      // ✨ PERUBAHAN: Gunakan formatSecondsToMinutes untuk avgChatResp
+      if(sortCriteria === 'chat') cells.push(`<td>${formatID(a.chatCompleted || 0)}</td><td>${formatSecondsToMinutes(a.avgChatResp || 0)}</td>`);
+      else if(sortCriteria === 'ticket') cells.push(`<td>${formatID(a.ticketResolved || 0)}</td><td>${formatDecimal(a.avgTicketResp || 0)}m</td>`);
+      // ✨ PERUBAHAN: avgChatResp dalam format Xm Ys, avgTicketResp tetap dalam menit
+      else if(sortCriteria === 'resp') cells.push(`<td>${formatSecondsToMinutes(a.avgChatResp || 0)}</td><td>${formatDecimal(a.avgTicketResp || 0)}m</td>`);
+      else if(sortCriteria === 'rating') {
+        const r = parseFloat(a.avgRating || 0);
+        const color = r>=4?'var(--success)':r>=3?'var(--warning)':'var(--danger)';
+        cells.push(`<td class="center"><strong style="color:${color}">${formatDecimal(a.avgRating)}</strong></td>`);
+      }
+      else if(sortCriteria === 'sla') {
+        const sla = parseFloat(a.ticketSLA || 0);
+        const color = sla >= 90 ? 'var(--success)' : sla >= 75 ? 'var(--warning)' : 'var(--danger)';
+        cells.push(`<td class="center"><strong style="color:${color}">${formatDecimal(a.ticketSLA)}%</strong></td>`);
+      }
+      else if(sortCriteria === 'workload') {
+        cells.push(`<td class="center"><span class="workload-badge">${formatDecimal(a.workload)}</span></td>`);
+      }
+
+      return `<tr class="${activeClass}" onclick="selectAgent(${a.id})" style="cursor:pointer;">${cells.join('')}</tr>`;
+    }).join('');
+  }
+
+  function updateSelectedAgentBanner(agent) {
+    if (!agent) return;
+
+    const sorted = [...agents].sort((a, b) => {
+      if (sortCriteria === 'chat') return (b.chatCompleted || 0) - (a.chatCompleted || 0);
+      if (sortCriteria === 'ticket') return (b.ticketResolved || 0) - (a.ticketResolved || 0);
+      if (sortCriteria === 'resp') return (a.avgChatResp || 0) - (b.avgChatResp || 0);
+      if (sortCriteria === 'rating') return parseFloat(b.avgRating || 0) - parseFloat(a.avgRating || 0);
+      if (sortCriteria === 'sla') return parseFloat(b.ticketSLA || 0) - parseFloat(a.ticketSLA || 0);
+      if (sortCriteria === 'workload') return parseFloat(b.workload || 0) - parseFloat(a.workload || 0);
+      return 0;
+    });
+    const rank = sorted.findIndex(a => a.id === agent.id) + 1;
+
+    const rankEl = document.getElementById('sa-rank');
+    const nameEl = document.getElementById('sa-name');
+
+    rankEl.textContent = rank;
+    rankEl.className = 'selected-agent-rank';
+    if (rank === 1) rankEl.classList.add('gold');
+    else if (rank === 2) rankEl.classList.add('silver');
+    else if (rank === 3) rankEl.classList.add('bronze');
+
+    nameEl.textContent = agent.name;
+  }
+
+  function renderRapport(agent) {
+    if (!agent) return;
+    
+    updateSelectedAgentBanner(agent);
+
+    document.getElementById('r-chat').textContent = formatID(agent.chatCompleted || 0);
+    document.getElementById('r-ticket').textContent = formatID(agent.ticketResolved || 0);
+    document.getElementById('r-workload').textContent = formatDecimal(agent.workload || 0);
+    
+    const dutyCount = agent.duties && agent.duties.length > 0 ? agent.duties.length : 0;
+    document.getElementById('r-duty-count').textContent = dutyCount;
+
+    const catEmptyNotice = document.getElementById('cat-empty-notice');
+    const workloadEmptyNotice = document.getElementById('workload-empty-notice');
+
+    if (charts.workload && agent.duties && agent.duties.length > 0) {
+      const labels = agent.duties.map(d => d.name);
+      const values = agent.duties.map(d => d.value);
+      const colors = agent.duties.map(d => d.color || '#cbd5e1');
+      
+      charts.workload.data.labels = labels;
+      charts.workload.data.datasets[0].data = values;
+      charts.workload.data.datasets[0].backgroundColor = colors;
+      charts.workload.update();
+      
+      const totalDuty = values.reduce((a, b) => a + b, 0);
+      updateDonutCenter('workload-center', formatDecimal(totalDuty), false, 'workload');
+      
+      if (workloadEmptyNotice) workloadEmptyNotice.style.display = 'none';
+    } else {
+      if (charts.workload) {
+        charts.workload.data.labels = ['🎫 Tiket', '💬 Chat', '🔄 Shift'];
+        charts.workload.data.datasets[0].data = [0, 0, 0];
+        charts.workload.data.datasets[0].backgroundColor = ['#cbd5e1', '#cbd5e1', '#cbd5e1'];
+        charts.workload.update();
+        updateDonutCenter('workload-center', '0,00', false, 'workload');
+      }
+      if (workloadEmptyNotice) workloadEmptyNotice.style.display = 'block';
+    }
+
+    if (charts.workloadCat) {
+      if (agent.duties && agent.duties.length > 0) {
+        const ticketDuty = agent.duties.filter(d => d.color === 'var(--duty-ticket)').reduce((sum, d) => sum + d.value, 0);
+        const chatDuty = agent.duties.filter(d => d.color === 'var(--duty-chat)').reduce((sum, d) => sum + d.value, 0);
+        const shiftDuty = agent.duties.filter(d => d.color === 'var(--duty-shift)').reduce((sum, d) => sum + d.value, 0);
+        
+        charts.workloadCat.data.labels = ['🎫 Tiket', '💬 Chat', '🔄 Shift'];
+        charts.workloadCat.data.datasets[0].data = [ticketDuty, chatDuty, shiftDuty];
+        charts.workloadCat.data.datasets[0].backgroundColor = ['#4F46E5', '#10B981', '#F59E0B'];
+        charts.workloadCat.update();
+        
+        if (catEmptyNotice) catEmptyNotice.style.display = 'none';
+      } else {
+        charts.workloadCat.data.labels = ['🎫 Tiket', '💬 Chat', '🔄 Shift'];
+        charts.workloadCat.data.datasets[0].data = [0, 0, 0];
+        charts.workloadCat.update();
+        
+        if (catEmptyNotice) catEmptyNotice.style.display = 'block';
+      }
+    }
+  }
+
+  function renderDetails(agent) {
+    if (!agent) return;
+    
+    document.getElementById('ticket-kpi').innerHTML = `
+      <div class="kpi-tag assigned"><span>Assigned</span><strong>${formatID(agent.ticketAssigned || 0)}</strong></div>
+      <div class="kpi-tag resolved"><span>Resolved</span><strong>${formatID(agent.ticketResolved || 0)}</strong></div>
+      <div class="kpi-tag progress"><span>On Progress</span><strong>${formatID(agent.ticketOnProgress || 0)}</strong></div>
+    `;
+
+    if(charts.ticketDist) {
+      const s = getComputedStyle(document.documentElement);
+      const colors = [
+        s.getPropertyValue('--chart-assigned').trim(),
+        s.getPropertyValue('--chart-resolved').trim(),
+        s.getPropertyValue('--chart-progress').trim()
+      ];
+      charts.ticketDist.data.datasets[0].data = [
+        agent.ticketAssigned || 0, 
+        agent.ticketResolved || 0, 
+        agent.ticketOnProgress || 0
+      ];
+      charts.ticketDist.data.datasets[0].backgroundColor = colors;
+      charts.ticketDist.update();
+
+      const resolvedPct = (agent.ticketAssigned || 0) > 0 
+        ? (((agent.ticketResolved || 0) / agent.ticketAssigned) * 100).toFixed(1) 
+        : 0;
+      updateDonutCenter('ticket-dist-center', resolvedPct, true, 'percent');
+    }
+
+    document.getElementById('chat-kpi').innerHTML = `
+      <div class="kpi-tag assigned"><span>Assigned</span><strong>${formatID(agent.chatAssigned || 0)}</strong></div>
+      <div class="kpi-tag resolved"><span>Completed</span><strong>${formatID(agent.chatCompleted || 0)}</strong></div>
+      <div class="kpi-tag progress"><span>On Progress</span><strong>${formatID(agent.chatOnProgress || 0)}</strong></div>
+    `;
+
+    if(charts.chatDist) {
+      const s = getComputedStyle(document.documentElement);
+      const colors = [
+        s.getPropertyValue('--chart-assigned').trim(),
+        s.getPropertyValue('--chart-resolved').trim(),
+        s.getPropertyValue('--chart-progress').trim()
+      ];
+      charts.chatDist.data.datasets[0].data = [
+        agent.chatAssigned || 0, 
+        agent.chatCompleted || 0, 
+        agent.chatOnProgress || 0
+      ];
+      charts.chatDist.data.datasets[0].backgroundColor = colors;
+      charts.chatDist.update();
+
+      const completedPct = (agent.chatAssigned || 0) > 0 
+        ? (((agent.chatCompleted || 0) / agent.chatAssigned) * 100).toFixed(1) 
+        : 0;
+      updateDonutCenter('chat-dist-center', completedPct, true, 'percent');
+    }
+
+    if(charts.ticketSla) {
+      const slaVal = parseFloat(agent.ticketSLA || 0);
+      charts.ticketSla.data.datasets[0].data = [slaVal, 100 - slaVal];
+      charts.ticketSla.update();
+      updateDonutCenter('ticket-sla-center', slaVal.toFixed(1), true, 'sla');
+    }
+
+    const ticketRating = agent.ticketRating || [0,0,0,0,0];
+    const ticketAvg = calcRatingAvg(ticketRating);
+    renderStars('ticket-stars', parseFloat(ticketAvg));
+    updateDonutCenter('ticket-fb-center', ticketAvg, false, 'rating');
+    if(charts.ticketFb) { 
+      charts.ticketFb.data.datasets[0].data = ticketRating; 
+      charts.ticketFb.update(); 
+    }
+
+    const chatRating = agent.chatRating || [0,0,0,0,0];
+    const chatAvg = calcRatingAvg(chatRating);
+    renderStars('chat-stars', parseFloat(chatAvg));
+    updateDonutCenter('chat-fb-center', chatAvg, false, 'rating');
+    if(charts.chatFb) { 
+      charts.chatFb.data.datasets[0].data = chatRating; 
+      charts.chatFb.update(); 
+    }
+  }
+
+  // === SEARCH ===
+  function handleSearch(cycle = false) {
+    const input = document.getElementById('agent-search'), info = document.getElementById('match-info');
+    searchQuery = input.value.trim().toLowerCase();
+    if (!searchQuery) { info.classList.remove('show'); return; }
+    searchMatches = agents.filter(a => a.name.toLowerCase().includes(searchQuery));
+    if (searchMatches.length === 0) { info.textContent = '0 cocok'; info.classList.add('show'); return; }
+    if (!cycle) searchIndex = 0; else searchIndex = (searchIndex + 1) % searchMatches.length;
+    selectedAgentId = searchMatches[searchIndex].id;
+    info.textContent = `${searchIndex + 1}/${searchMatches.length}`; info.classList.add('show');
+    renderRanking();
+    const agent = agents.find(a => a.id === selectedAgentId);
+    renderRapport(agent);
+    renderDetails(agent);
+  }
+
+  // === TOOLTIP & CHART CONFIGURATIONS ===
+  const tooltipStyle = {
+    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+    titleColor: '#fff',
+    bodyColor: '#fff',
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderWidth: 1,
+    padding: 10,
+    cornerRadius: 6,
+    titleFont: { size: 13, weight: 'bold' },
+    bodyFont: { size: 12 },
+    displayColors: true,
+    boxPadding: 4
+  };
+
+  const donutDef = {
+    responsive: true, maintainAspectRatio: false, cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom', labels: { boxWidth: 10, padding: 5, font: {size: 10} } },
+      tooltip: {
+        ...tooltipStyle,
+        callbacks: {
+          title: (items) => {
+            if (!items.length) return '';
+            const total = items[0].dataset.data.reduce((a, b) => a + b, 0);
+            return `📊 Total: ${formatID(total)}`;
+          },
+          label: (ctx) => {
+            const value = ctx.parsed;
+            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return ` ${ctx.label}: ${formatID(value)} (${pct}%)`;
+          }
+        }
+      }
+    }
+  };
+
+  const barDef = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipStyle,
+        callbacks: {
+          title: (items) => {
+            if (!items.length) return '';
+            const total = items[0].dataset.data.reduce((a, b) => a + b, 0);
+            return `📊 Total: ${formatID(total)}`;
+          },
+          label: (ctx) => {
+            const value = ctx.parsed.x !== null && ctx.parsed.x !== undefined ? ctx.parsed.x : (ctx.parsed.y || 0);
+            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return ` ${ctx.label}: ${formatID(value)} (${pct}%)`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: { 
+        grid: { display: false }, 
+        ticks: { font: {size: 10}, maxRotation: 0, callback: (val) => formatID(val) } 
+      },
+      y: { 
+        grid: {}, 
+        ticks: { font: {size: 11, weight: '600'}, beginAtZero: true }
+      }
+    }
+  };
+
+  function initCharts() {
+    charts.workloadCat = new Chart(document.getElementById('workload-category-chart'), {
+      type: 'bar',
+      data: {
+        labels: ['🎫 Tiket', '💬 Chat', '🔄 Shift'],
+        datasets: [{ data: [0,0,0], backgroundColor: ['#4F46E5', '#10B981', '#F59E0B'], borderRadius: 4, borderWidth: 0 }]
+      },
+      options: { 
+        ...barDef, 
+        indexAxis: 'y',
+        scales: {
+          x: { 
+            beginAtZero: true,
+            grid: { display: false }, 
+            ticks: { font: {size: 10}, callback: (val) => formatID(val) } 
+          },
+          y: { 
+            ticks: { font: {size: 11, weight: '600'} }
+          }
+        }
+      }
+    });
+    
+    charts.workload = new Chart(document.getElementById('workload-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['🎫 Tiket', '💬 Chat', '🔄 Shift'],
+        datasets: [{ 
+          data: [1, 1, 1], 
+          backgroundColor: ['#cbd5e1', '#cbd5e1', '#cbd5e1'], 
+          borderWidth: 0 
+        }]
+      },
+      options: { 
+        responsive: true, 
+        maintainAspectRatio: false, 
+        cutout: '65%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { enabled: false }
+        }
+      }
+    });
+
+    charts.ticketDist = new Chart(document.getElementById('ticket-dist-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Assigned', 'Resolved', 'On Progress'],
+        datasets: [{ data: [0,0,0], backgroundColor: ['#2563eb', '#10b981', '#f59e0b'], borderWidth: 0 }]
+      },
+      options: { ...donutDef, cutout: '70%', plugins: { ...donutDef.plugins, legend: { display: false } } }
+    });
+
+    charts.chatDist = new Chart(document.getElementById('chat-dist-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Assigned', 'Completed', 'On Progress'],
+        datasets: [{ data: [0,0,0], backgroundColor: ['#2563eb', '#10b981', '#f59e0b'], borderWidth: 0 }]
+      },
+      options: { ...donutDef, cutout: '70%', plugins: { ...donutDef.plugins, legend: { display: false } } }
+    });
+
+    charts.ticketSla = new Chart(document.getElementById('ticket-sla-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['SLA Fulfilled', 'Breach SLA'],
+        datasets: [{ data: [0, 100], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }]
+      },
+      options: { ...donutDef, plugins: { ...donutDef.plugins, legend: { display: false } } }
+    });
+    
+    charts.ticketFb = new Chart(document.getElementById('ticket-fb-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'],
+        datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'], borderWidth: 0 }]
+      },
+      options: { ...donutDef, plugins: { ...donutDef.plugins, legend: {display:false} } }
+    });
+    
+    charts.chatFb = new Chart(document.getElementById('chat-fb-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'],
+        datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'], borderWidth: 0 }]
+      },
+      options: { ...donutDef, plugins: { ...donutDef.plugins, legend: {display:false} } }
+    });
+
+    applyThemeColors();
+  }
+
+  // === INITIALIZATION ===
+  window.selectAgent = (id) => {
+    selectedAgentId = id;
+    document.getElementById('match-info').classList.remove('show');
+    renderRanking();
+    const agent = agents.find(a => a.id === id);
+    renderRapport(agent);
+    renderDetails(agent);
+  };
+
+  document.querySelectorAll('.btn-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      sortCriteria = btn.dataset.sort;
+      renderRanking();
+      const agent = agents.find(a => a.id === selectedAgentId);
+      if(agent) { renderRapport(agent); renderDetails(agent); }
+    });
+  });
+
+  document.getElementById('search-btn').onclick = () => handleSearch(true);
+  document.getElementById('agent-search').oninput = () => { searchIndex = 0; handleSearch(false); };
+  document.getElementById('agent-search').onkeydown = (e) => { if(e.key === 'Enter') handleSearch(true); };
+
+  const applyBtn = document.getElementById('apply-btn');
+  if (applyBtn) {
+    applyBtn.onclick = () => updateDashboard(true);
+  }
+
+   async function updateDashboard(animate = true) {
+    if(animate && applyBtn) applyBtn.classList.add('loading');
+
+    try {
+      const fetchedAgents = await fetchWorkloadData();
+
+      if (fetchedAgents.length === 0) {
+        agents = [];
+        document.getElementById('ranking-body').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1rem; color:var(--muted);">Tidak ada data agent untuk periode ini</td></tr>';
+        updatePeriodSummary();
+        if(animate && applyBtn) applyBtn.classList.remove('loading');
+        return;
+      }
+
+      agents = fetchedAgents;
+      
+      // ✨ TAMBAHKAN BARIS INI UNTUK DEBUGGING FRONTEND
+      console.log("📊 [DEBUG FRONTEND] Data agent pertama yang diterima dari backend:", agents[0]);
+
+      selectedAgentId = agents[0].id;
+      document.getElementById('agent-search').value = '';
+      document.getElementById('match-info').classList.remove('show');
+      
+      updatePeriodSummary();
+      
+      renderRanking();
+      renderRapport(agents[0]);
+      renderDetails(agents[0]);
+    } catch (error) {
+      console.error('❌ Error update dashboard:', error);
+    } finally {
+      if(animate && applyBtn) applyBtn.classList.remove('loading');
+    }
+  }
+  (function initWorkload() {
+    initCharts();
+    
+    const startDateEl = document.getElementById('start-date');
+    const endDateEl = document.getElementById('end-date');
+    
+    if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+      console.log('📅 Workload: Memuat data dengan rentang', startDateEl.value, 's/d', endDateEl.value);
+      updateDashboard(false);
+    } else {
+      console.warn('⚠️ Workload: Input tanggal belum terisi, menunggu...');
+      setTimeout(() => {
+        if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+          console.log('📅 Workload: Memuat data dengan rentang', startDateEl.value, 's/d', endDateEl.value);
+          updateDashboard(false);
+        }
+      }, 50);
+    }
+  })();
+  
+  window.addEventListener('resize', () => {
+    Object.values(charts).forEach(c => c?.resize());
+  });
+</script>
+{% endblock %}

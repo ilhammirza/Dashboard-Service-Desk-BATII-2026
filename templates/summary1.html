@@ -1,0 +1,703 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Summary - Service Desk L1{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ✨ CSS KHUSUS HALAMAN SUMMARY */
+  :root {
+    --sla-met: #10b981; --sla-breach: #ef4444; --l1: #3b82f6; --l2: #8b5cf6; --l3: #ec4899;
+    --kpi-chat: #3b82f6; --kpi-ticket: #10b981; --kpi-sla: #f59e0b; --kpi-time: #8b5cf6;
+    --chat-assigned: #3b82f6; --chat-resolved: #10b981; --chat-queue: #f59e0b;
+  }
+  [data-theme="dark"] {
+    --kpi-chat: #60a5fa; --kpi-ticket: #34d399; --kpi-sla: #fbbf24; --kpi-time: #a78bfa;
+    --chat-assigned: #60a5fa; --chat-resolved: #34d399; --chat-queue: #fbbf24;
+  }
+  
+  main { 
+    display: grid; grid-template-columns: 1fr; gap: 1rem; min-height: 0; overflow: hidden;
+  }
+  @media (min-width: 1200px) { main { grid-template-columns: repeat(2, 1fr); } }
+  
+  .card { 
+    background: var(--card); border-radius: var(--radius); padding: 1.25rem; 
+    box-shadow: var(--shadow); display: flex; flex-direction: column; 
+    border: 2px solid var(--border); min-height: 0; overflow: hidden;
+  }
+  h2 { font-size: 1.4rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; font-weight: 600; }
+  
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-bottom: 0.75rem; flex-shrink: 0; }
+  .kpi { 
+    background: var(--bg); padding: 0.6rem 0.8rem; border-radius: 10px; 
+    border: 2px solid var(--border); text-align: center; position: relative; overflow: hidden;
+  }
+  .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--kpi-accent, var(--primary)); }
+  .kpi span { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
+  .kpi strong { font-size: 1.4rem; font-weight: 700; display: block; }
+  .kpi-chat strong { color: var(--kpi-chat); } .kpi-chat::before { background: var(--kpi-chat); }
+  .kpi-ticket strong { color: var(--kpi-ticket); } .kpi-ticket::before { background: var(--kpi-ticket); }
+  .kpi-sla strong { color: var(--kpi-sla); } .kpi-sla::before { background: var(--kpi-sla); }
+  .kpi-time strong { color: var(--kpi-time); } .kpi-time::before { background: var(--kpi-time); }
+  .kpi-unassigned strong { color: var(--danger); } .kpi-unassigned::before { background: var(--danger); }
+  
+  .charts-row { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 0.75rem; flex: 1; min-height: 0; }
+  @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+  
+  .chart-box { 
+    background: var(--bg); padding: 0.75rem; border-radius: 10px; border: 2px solid var(--border); 
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .chart-box.full-width { grid-column: 1 / -1; }
+  .chart-box h3 { font-size: 1rem; margin-bottom: 0.4rem; color: var(--muted); flex-shrink: 0; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; }
+  .chart-container { position: relative; flex: 1; width: 100%; min-height: 0; }
+  
+  .donut-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; z-index: 10; width: 60%; max-width: 140px;
+  }
+  .donut-center .value {
+    font-size: clamp(1.2rem, 2.5vw, 1.8rem); font-weight: 800; line-height: 1; display: block;
+    transition: font-size 0.3s ease, transform 0.3s ease; word-wrap: break-word; overflow-wrap: break-word;
+  }
+  .donut-center .label {
+    font-size: clamp(0.55rem, 0.8vw, 0.7rem); color: var(--muted); margin-top: 0.15rem;
+    text-transform: uppercase; letter-spacing: 0.5px; transition: font-size 0.3s ease;
+  }
+  .chart-container:hover .donut-center .value { font-size: clamp(1.5rem, 3vw, 2.2rem); }
+  .chart-container:hover .donut-center .label { font-size: clamp(0.65rem, 1vw, 0.85rem); }
+  .donut-center.good .value { color: var(--success); }
+  .donut-center.warn .value { color: var(--warning); }
+  .donut-center.bad .value { color: var(--danger); }
+  .donut-center.neutral .value { color: var(--text); }
+  
+  .chart-stars { display: flex; gap: 3px; justify-content: center; margin-top: 0.4rem; font-size: 1rem; flex-shrink: 0; }
+  .star { display: inline-block; width: 1em; height: 1em; position: relative; }
+  .star svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.1)); }
+  .star .star-back { fill: var(--star-empty); }
+  .star .star-front { fill: var(--star-filled); clip-path: inset(0 100% 0 0); transition: clip-path 0.3s ease; }
+  .star.filled .star-front { clip-path: inset(0 0 0 0); }
+  .star.half .star-front { clip-path: inset(0 50% 0 0); }
+  
+  .chart-legend { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.75rem; flex-shrink: 0; }
+  .legend-item { display: flex; align-items: center; gap: 0.4rem; color: var(--text); font-weight: 500; }
+  .legend-dot { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 2px solid var(--card); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  
+  .chart-controls { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; flex-wrap: wrap; flex-shrink: 0; }
+  .chart-controls select { padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+  
+  @media (min-width: 1920px) {
+    h2 { font-size: 1.5rem; }
+    .kpi strong { font-size: 1.6rem; } .chart-stars { font-size: 1.2rem; }
+    .donut-center .value { font-size: clamp(1.5rem, 2vw, 2.2rem); }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>🎫 Ticket </h2>
+  <div class="kpi-grid">
+    <div class="kpi kpi-ticket"><span>Total Ticket</span><strong id="e-total">0</strong></div>
+    <div class="kpi kpi-ticket"><span>Resolved</span><strong id="e-resolved">0</strong></div>
+    <div class="kpi kpi-sla"><span>SLA Fulfilled</span><strong id="e-sla-met">0%</strong></div>
+    <div class="kpi kpi-sla"><span>⚠️ Warning Tickets</span><strong id="e-warning">0</strong></div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-box">
+      <h3>🔢 Jenis Tiket</h3>
+      <div class="chart-container">
+        <canvas id="e-type"></canvas>
+        <div class="donut-center" id="e-type-center">
+          <span class="value" id="e-type-total">0</span>
+          <span class="label">Total</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#059669"></span>Service</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#dc2626"></span>Incident</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>Change</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⏱️ SLA</h3>
+      <div class="chart-container">
+        <canvas id="e-sla"></canvas>
+        <div class="donut-center" id="e-sla-center">
+          <span class="value">0%</span>
+          <span class="label">Fulfilled</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Fulfilled</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Breach</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⭐ Kepuasan</h3>
+      <div class="chart-container">
+        <canvas id="e-feedback"></canvas>
+        <div class="donut-center" id="e-center">
+          <span class="value">0.0</span>
+          <span class="label">/5.0</span>
+        </div>
+      </div>
+      <div class="chart-stars" id="e-stars"></div>
+    </div>
+    <div class="chart-box full-width">
+      <h3>📈 Volume Ticket</h3>
+      <div class="chart-controls">
+        <select id="e-time-range">
+          <option value="hour">Per Jam</option>
+          <option value="day" selected>Per Hari</option>
+          <option value="month">Per Bulan</option>
+        </select>
+        <select id="e-aggregation">
+          <option value="sum" selected>Σ Total</option>
+          <option value="avg">⌀ Rata-rata</option>
+          <option value="median">⏗ Median</option>
+        </select>
+      </div>
+      <div class="chart-container">
+        <canvas id="e-frequency"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>💬 Chat </h2>
+  <div class="kpi-grid">
+    <div class="kpi kpi-chat"><span>Total Chat</span><strong id="c-total">0</strong></div>
+    <div class="kpi kpi-chat"><span>Assigned</span><strong id="c-assigned">0</strong></div>
+    <div class="kpi kpi-unassigned"><span>Unassigned</span><strong id="c-unassigned">0</strong></div>
+    <div class="kpi kpi-time"><span>Avg Response</span><strong id="c-avg-ans">0s</strong></div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-box">
+      <h3>📊 Status Chat</h3>
+      <div class="chart-container">
+        <canvas id="c-status"></canvas>
+        <div class="donut-center" id="c-status-center">
+          <span class="value">0%</span>
+          <span class="label">Resolved</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>Assigned</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Resolved</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>On Queue</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⏱️ Response Time</h3>
+      <div class="chart-container">
+        <canvas id="c-response"></canvas>
+        <div class="donut-center" id="c-response-center">
+          <span class="value" id="c-avg-display">0s</span>
+          <span class="label">Avg</span>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#10b981"></span>&lt;30s</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>30s-2m</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>&gt;2m</div>
+      </div>
+    </div>
+    <div class="chart-box">
+      <h3>⭐ Kepuasan</h3>
+      <div class="chart-container">
+        <canvas id="c-feedback"></canvas>
+        <div class="donut-center" id="c-center">
+          <span class="value">0.0</span>
+          <span class="label">/5.0</span>
+        </div>
+      </div>
+      <div class="chart-stars" id="c-stars"></div>
+    </div>
+    <div class="chart-box full-width">
+      <h3>📈 Volume Chat</h3>
+      <div class="chart-controls">
+        <select id="c-time-range">
+          <option value="hour">Per Jam</option>
+          <option value="day" selected>Per Hari</option>
+          <option value="month">Per Bulan</option>
+        </select>
+        <select id="c-aggregation">
+          <option value="sum" selected>Σ Total</option>
+          <option value="avg">⌀ Rata-rata</option>
+          <option value="median">⏗ Median</option>
+        </select>
+      </div>
+      <div class="chart-container">
+        <canvas id="c-frequency"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const STAR_SVG = `<svg viewBox="0 0 24 24"><path class="star-back" d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/><path class="star-front" d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>`;
+
+  // ✨ FUNGSI HELPER: Format angka dengan titik ribuan Indonesia
+  function formatID(val) {
+    return Number(val).toLocaleString('id-ID');
+  }
+
+  function createStar(filled=false, half=false) {
+    const s = document.createElement('span');
+    s.className = `star ${filled?'filled':''} ${half?'half':''}`;
+    s.innerHTML = STAR_SVG;
+    return s;
+  }
+
+  function renderStars(containerId, avg) {
+    const container = document.getElementById(containerId);
+    if(!container) return;
+    container.innerHTML = '';
+    const full = Math.floor(avg), hasHalf = avg % 1 >= 0.5;
+    for(let i=0; i<5; i++) container.appendChild(createStar(i<full, !hasHalf?false:i===full&&hasHalf));
+  }
+
+  function calculateFeedbackAvg(feedback) {
+    const total = feedback.reduce((a,b)=>a+b,0);
+    return total ? (feedback.reduce((s,c,i)=>s+c*(i+1),0)/total).toFixed(2) : '0.00';
+  }
+
+  // ✨ DIPERBAIKI: Format angka bulat dengan titik ribuan, pertahankan desimal apa adanya
+  function updateDonutCenter(centerId, value, isPercent=false, type='feedback') {
+    const el = document.getElementById(centerId);
+    if(!el) return;
+    const v = el.querySelector('.value');
+    if(v) {
+      let displayValue;
+      if (isPercent) {
+        displayValue = `${value}%`;
+      } else {
+        // ✨ Cek apakah value adalah angka bulat (integer)
+        const numVal = Number(value);
+        if (!isNaN(numVal) && Number.isInteger(numVal)) {
+          // Angka bulat → format dengan titik ribuan
+          displayValue = formatID(numVal);
+        } else {
+          // Angka desimal (seperti rating 4.25) atau string → tampilkan apa adanya
+          displayValue = value;
+        }
+      }
+      
+      v.textContent = displayValue;
+      el.className = 'donut-center';
+      if(type === 'feedback' || type === 'rating') { 
+        const n = parseFloat(value); 
+        el.classList.add(n>=4?'good':n>=3?'warn':'bad'); 
+      }
+      else if(type === 'sla' || type === 'percent') { 
+        const n = parseFloat(value); 
+        el.classList.add(n>=90?'good':n>=75?'warn':'bad'); 
+      }
+      else el.classList.add('neutral');
+    }
+  }
+
+  function calculateResponseDist(avgSeconds) {
+    const fast = Math.min(70, Math.max(20, 100 - avgSeconds));
+    const slow = Math.min(30, Math.max(5, avgSeconds / 10));
+    const medium = 100 - fast - slow;
+    return [Math.max(0,fast), Math.max(0,medium), Math.max(0,slow)];
+  }
+
+  function calculateChatStatus(total, assigned, missed) {
+    const resolved = assigned - missed;
+    const onQueue = total - assigned;
+    return {
+      assigned: Math.max(0, assigned),
+      resolved: Math.max(0, resolved),
+      onQueue: Math.max(0, onQueue),
+      resolvedPct: total > 0 ? ((resolved / total) * 100).toFixed(1) : 0
+    };
+  }
+
+  function getResolvedChartColors() {
+    const s = getComputedStyle(document.documentElement);
+    return { grid: s.getPropertyValue('--grid').trim(), muted: s.getPropertyValue('--muted').trim() };
+  }
+
+  const donutOptions = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleFont: { size: 13, weight: 'bold' },
+        bodyFont: { size: 12 },
+        padding: 12, cornerRadius: 8, displayColors: true, boxPadding: 4,
+        callbacks: {
+          title: (items) => {
+            if (!items.length) return '';
+            const total = items[0].dataset.data.reduce((a, b) => a + b, 0);
+            return `📊 Total: ${formatID(total)}`;
+          },
+          label: (ctx) => {
+            const value = ctx.parsed;
+            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return ` ${ctx.label}: ${formatID(value)} (${pct}%)`;
+          }
+        }
+      }
+    },
+    cutout: '65%'
+  };
+
+  const barChartOptions = {
+    responsive: true, maintainAspectRatio: false,
+    hover: { mode: 'index', intersect: false },
+    plugins: { 
+      legend: { display: false }, 
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, padding: 12, cornerRadius: 8,
+        mode: 'index',
+        intersect: false,
+        callbacks: {
+          title: (items) => {
+            if (!items || !items.length) return '';
+            const total = items[0].dataset.data.reduce((a, b) => a + (b || 0), 0);
+            return `📊 Total: ${formatID(total)}`;
+          },
+          label: (ctx) => {
+            const value = ctx.parsed.y || 0;
+            const total = ctx.dataset.data.reduce((a, b) => a + (b || 0), 0);
+            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return ` ${ctx.label}: ${formatID(value)} (${pct}%)`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: { 
+        grid: { display: false }, 
+        ticks: { color: () => getResolvedChartColors().muted, font: { size: 11 } }, 
+        border: { display: false },
+        barPercentage: 0.6,
+        categoryPercentage: 0.8
+      },
+      y: { 
+        grid: { color: () => getResolvedChartColors().grid, lineWidth: 1.5, drawBorder: false }, 
+        ticks: { 
+          color: () => getResolvedChartColors().muted, 
+          font: { size: 11 },
+          callback: (val) => formatID(val)
+        }, 
+        beginAtZero: true, 
+        border: { display: false } 
+      }
+    }
+  };
+
+  const stackedBarChartOptions = {
+    responsive: true, maintainAspectRatio: false,
+    hover: { mode: 'index', intersect: false },
+    plugins: { 
+      legend: { display: true, position: 'top', labels: { color: () => getResolvedChartColors().muted, font: { size: 11 }, boxWidth: 12, padding: 10 } },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleFont: { size: 13, weight: 'bold' }, bodyFont: { size: 12 }, padding: 12, cornerRadius: 8, displayColors: true, boxPadding: 4,
+        mode: 'index',
+        intersect: false,
+        callbacks: {
+          title: (items) => {
+            if (!items || !items.length) return '';
+            const chart = items[0].chart;
+            const dataIndex = items[0].dataIndex;
+            let total = 0;
+            chart.data.datasets.forEach(ds => { total += (ds.data[dataIndex] || 0); });
+            return `📊 ${items[0].label} - Total: ${formatID(total)}`;
+          },
+          label: (ctx) => {
+            const value = ctx.parsed.y || 0;
+            const dataIndex = ctx.dataIndex;
+            const chart = ctx.chart;
+            let total = 0;
+            chart.data.datasets.forEach(ds => { total += (ds.data[dataIndex] || 0); });
+            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return ` ${ctx.dataset.label}: ${formatID(value)} (${pct}%)`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: { 
+        stacked: true, 
+        grid: { display: false }, 
+        ticks: { color: () => getResolvedChartColors().muted, font: { size: 11 } }, 
+        border: { display: false },
+        barPercentage: 0.6,
+        categoryPercentage: 0.8
+      },
+      y: { 
+        stacked: true, 
+        grid: { color: () => getResolvedChartColors().grid, lineWidth: 1.5, drawBorder: false }, 
+        ticks: { 
+          color: () => getResolvedChartColors().muted, 
+          font: { size: 11 },
+          callback: (val) => formatID(val)
+        }, 
+        beginAtZero: true, 
+        border: { display: false } 
+      }
+    }
+  };
+
+  let charts = {};
+  let currentData = null;
+
+  function buildVolumeChartData(volumeData, range, aggregation, avgMedianData) {
+    const years = Object.keys(volumeData).sort();
+    let labels = [];
+    let size = 0;
+    
+    if (range === 'hour') { size = 24; labels = Array.from({length: 24}, (_, i) => `${i}:00`); }
+    else if (range === 'day') { size = 7; labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']; }
+    else if (range === 'month') { size = 12; labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']; }
+    
+    if (aggregation === 'sum') {
+      const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+      const datasets = years.map((year, i) => ({
+        label: year,
+        data: volumeData[year] || new Array(size).fill(0),
+        backgroundColor: colors[i % colors.length] + 'cc',
+        borderColor: colors[i % colors.length],
+        borderWidth: 1,
+        borderRadius: 4
+      }));
+      return { labels, datasets, type: 'stacked' };
+    }
+    
+    const dataKey = aggregation === 'avg' ? 'avg' : 'median';
+    const aggregatedData = (avgMedianData && avgMedianData[range] && avgMedianData[range][dataKey]) || new Array(size).fill(0);
+    
+    const color = aggregation === 'avg' ? 'rgba(59,130,246,0.85)' : 'rgba(139,92,246,0.85)';
+    const borderColor = aggregation === 'avg' ? '#3b82f6' : '#8b5cf6';
+    const label = aggregation === 'avg' ? '⌀ Rata-rata' : '⏗ Median';
+    
+    return {
+      labels,
+      datasets: [{
+        label: label,
+        data: aggregatedData,
+        backgroundColor: color,
+        borderColor: borderColor,
+        borderWidth: 2,
+        borderRadius: 6
+      }],
+      type: 'single'
+    };
+  }
+
+  function initCharts(data) {
+    currentData = data;
+    
+    // ✨ PAKSA FEEDBACK KE 0 KARENA DATA BELUM MEMADAI
+    data.chat.feedback = [0, 0, 0, 0, 0];
+    data.email.feedback = [0, 0, 0, 0, 0];
+    
+    const fbColors = ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6'];
+    const slaColors = ['#10b981', '#ef4444'];
+    const typeColors = ['#059669', '#dc2626', '#3b82f6'];
+    const respColors = ['#10b981','#f59e0b','#ef4444'];
+    const statusColors = ['#3b82f6', '#10b981', '#f59e0b'];
+    
+    const cAvg = calculateFeedbackAvg(data.chat.feedback);
+    const eAvg = calculateFeedbackAvg(data.email.feedback);
+    renderStars('c-stars', parseFloat(cAvg));
+    renderStars('e-stars', parseFloat(eAvg));
+    updateDonutCenter('c-center', cAvg, false, 'feedback');
+    updateDonutCenter('e-center', eAvg, false, 'feedback');
+    
+    const avgRespSec = parseInt(data.chat.avgAns) || 45;
+    const responseDist = calculateResponseDist(avgRespSec);
+    const chatStatus = calculateChatStatus(data.chat.total, data.chat.assigned, data.chat.missed);
+    
+    Object.values(charts).forEach(c => c?.destroy());
+    charts = {};
+    
+    charts.cStatus = new Chart(document.getElementById('c-status'), { type: 'doughnut', data: { labels: ['Assigned', 'Resolved', 'On Queue'], datasets: [{ data: [chatStatus.assigned, chatStatus.resolved, chatStatus.onQueue], backgroundColor: statusColors, borderWidth: 0, hoverOffset: 10 }] }, options: donutOptions });
+    updateDonutCenter('c-status-center', chatStatus.resolvedPct, true, 'percent');
+    
+    charts.cResp = new Chart(document.getElementById('c-response'), { type: 'doughnut', data: { labels: ['<30s','30s-2m','>2m'], datasets: [{ data: responseDist, backgroundColor: respColors, borderWidth: 0, hoverOffset: 10 }] }, options: donutOptions });
+    document.getElementById('c-avg-display').textContent = data.chat.avgAns;
+    
+    charts.cFb = new Chart(document.getElementById('c-feedback'), { type: 'doughnut', data: { labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'], datasets: [{ data: data.chat.feedback, backgroundColor: fbColors, borderWidth: 0, hoverOffset: 10 }] }, options: donutOptions });
+    charts.eFb = new Chart(document.getElementById('e-feedback'), { type: 'doughnut', data: { labels: ['1⭐','2⭐','3⭐','4⭐','5⭐'], datasets: [{ data: data.email.feedback, backgroundColor: fbColors, borderWidth: 0, hoverOffset: 10 }] }, options: donutOptions });
+    
+    const slaOkCount = data.email.sla_ok_count || 0;
+    const slaBreachCount = data.email.sla_breach_count || 0;
+    const slaTotal = slaOkCount + slaBreachCount;
+    const slaMetPct = slaTotal > 0 ? ((slaOkCount / slaTotal) * 100).toFixed(1) : 0;
+
+    charts.eSla = new Chart(document.getElementById('e-sla'), {
+      type: 'doughnut',
+      data: { 
+        labels: ['Fulfilled', 'Breach'], 
+        datasets: [{ 
+          data: [slaOkCount, slaBreachCount],
+          backgroundColor: slaColors, 
+          borderWidth: 0, 
+          hoverOffset: 10 
+        }] 
+      },
+      options: donutOptions
+    });
+    updateDonutCenter('e-sla-center', slaMetPct, true, 'sla');
+    
+    charts.eType = new Chart(document.getElementById('e-type'), {
+      type: 'doughnut',
+      data: { labels: ['Service','Incident','Change'], datasets: [{ data: data.email.types, backgroundColor: typeColors, borderWidth: 0, hoverOffset: 10 }] },
+      options: donutOptions
+    });
+    document.getElementById('e-type-total').textContent = formatID(data.email.total);
+    updateDonutCenter('e-type-center', data.email.total, false, 'total');
+    
+    document.getElementById('e-sla-met').textContent = `${slaMetPct}%`;
+    document.getElementById('e-warning').textContent = formatID(slaBreachCount);
+    
+    const eRange = document.getElementById('e-time-range').value;
+    const eAgg = document.getElementById('e-aggregation').value;
+    const eChartData = buildVolumeChartData(data.email.volume[eRange] || {}, eRange, eAgg, data.email.avg_median);
+    
+    charts.eFreq = new Chart(document.getElementById('e-frequency'), {
+      type: 'bar',
+      data: { labels: eChartData.labels, datasets: eChartData.datasets },
+      options: eChartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions
+    });
+    
+    const cRange = document.getElementById('c-time-range').value;
+    const cAgg = document.getElementById('c-aggregation').value;
+    const cChartData = buildVolumeChartData(data.chat.volume[cRange] || {}, cRange, cAgg, data.chat.avg_median);
+    
+    charts.cFreq = new Chart(document.getElementById('c-frequency'), {
+      type: 'bar',
+      data: { labels: cChartData.labels, datasets: cChartData.datasets },
+      options: cChartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions
+    });
+    
+    document.getElementById('c-total').textContent = formatID(data.chat.total);
+    document.getElementById('c-assigned').textContent = formatID(data.chat.assigned);
+    document.getElementById('c-unassigned').textContent = formatID(data.chat.missed);
+    document.getElementById('c-avg-ans').textContent = data.chat.avgAns;
+    document.getElementById('e-total').textContent = formatID(data.email.total);
+    document.getElementById('e-resolved').textContent = formatID(data.email.resolved);
+  }
+
+  function updateChartColors() {
+    [charts.cFreq, charts.eFreq].forEach(c => c?.update());
+  }
+
+  function setupChartControls() {
+    const eRangeSelect = document.getElementById('e-time-range');
+    const eAggSelect = document.getElementById('e-aggregation');
+    const cRangeSelect = document.getElementById('c-time-range');
+    const cAggSelect = document.getElementById('c-aggregation');
+    
+    function updateEmailChart() {
+      if (!currentData) return;
+      const range = eRangeSelect.value;
+      const agg = eAggSelect.value;
+      const chartData = buildVolumeChartData(currentData.email.volume[range] || {}, range, agg, currentData.email.avg_median);
+      charts.eFreq.data = { labels: chartData.labels, datasets: chartData.datasets };
+      charts.eFreq.options = chartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions;
+      charts.eFreq.update();
+    }
+    
+    function updateChatChart() {
+      if (!currentData) return;
+      const range = cRangeSelect.value;
+      const agg = cAggSelect.value;
+      const chartData = buildVolumeChartData(currentData.chat.volume[range] || {}, range, agg, currentData.chat.avg_median);
+      charts.cFreq.data = { labels: chartData.labels, datasets: chartData.datasets };
+      charts.cFreq.options = chartData.type === 'stacked' ? stackedBarChartOptions : barChartOptions;
+      charts.cFreq.update();
+    }
+    
+    if(eRangeSelect) eRangeSelect.addEventListener('change', updateEmailChart);
+    if(eAggSelect) eAggSelect.addEventListener('change', updateEmailChart);
+    if(cRangeSelect) cRangeSelect.addEventListener('change', updateChatChart);
+    if(cAggSelect) cAggSelect.addEventListener('change', updateChatChart);
+  }
+
+  async function loadData(animate = true) {
+    const btn = document.getElementById('apply-btn');
+    const startDate = document.getElementById('start-date');
+    const endDate = document.getElementById('end-date');
+
+    if (!startDate || !endDate) {
+      console.warn("Elemen tanggal tidak ditemukan. Melewati load data berbasis tanggal.");
+      return;
+    }
+
+    if(animate && btn) { 
+      btn.classList.add('loading'); 
+      btn.textContent = '⏳ Memuat...'; 
+      btn.disabled = true; 
+    }
+
+    try {
+      const response = await fetch(`/api/dashboard-data?start=${startDate.value}&end=${endDate.value}`);
+      if (!response.ok) throw new Error('Gagal mengambil data dari server');
+      
+      const data = await response.json();
+      initCharts(data);
+      
+    } catch (error) {
+      console.error('❌ Error:', error);
+      alert('Gagal terhubung ke database. Pastikan Flask dan MongoDB sudah berjalan.');
+    } finally {
+      if(animate && btn) { 
+        btn.classList.remove('loading'); 
+        btn.textContent = '✅ Terapkan'; 
+        btn.disabled = false; 
+      }
+    }
+  }
+
+  const applyBtn = document.getElementById('apply-btn');
+  if (applyBtn) {
+    applyBtn.onclick = () => loadData(true);
+  }
+
+  // ✨ PERBAIKAN: Inisialisasi langsung tanpa menunggu DOMContentLoaded
+  // Karena script ada di akhir <body>, DOM sudah pasti siap saat ini dijalankan.
+  // Menunggu DOMContentLoaded bisa menyebabkan listener tidak pernah terpanggil
+  // jika event sudah terpicu sebelum script ini ditambahkan.
+  (function initSummary() {
+    // Pastikan input tanggal sudah terisi (dari localStorage via base.html)
+    const startDateEl = document.getElementById('start-date');
+    const endDateEl = document.getElementById('end-date');
+    
+    if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+      console.log('📅 Summary: Memuat data dengan rentang', startDateEl.value, 's/d', endDateEl.value);
+      loadData(false);
+      setupChartControls();
+    } else {
+      // Fallback: jika somehow tanggal belum terisi, tunggu sebentar lalu coba lagi
+      console.warn('⚠️ Summary: Input tanggal belum terisi, menunggu...');
+      setTimeout(() => {
+        if (startDateEl && endDateEl && startDateEl.value && endDateEl.value) {
+          console.log('📅 Summary: Memuat data dengan rentang', startDateEl.value, 's/d', endDateEl.value);
+          loadData(false);
+          setupChartControls();
+        }
+      }, 50);
+    }
+  })();
+  
+  window.addEventListener('resize', () => {
+    setTimeout(() => {
+      Object.values(charts).forEach(c => c?.resize());
+    }, 100);
+  });
+</script>
+{% endblock %}
