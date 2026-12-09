@@ -1726,43 +1726,34 @@ def api_workload_data():
 
 
 def get_mssql_download_rows(type_filter, status_filter, start_dt, end_dt):
-    """Daftar tiket On Progress / Breach SLA dari SQL Server, dengan kriteria yang sama seperti tabel 201-203."""
-    if status_filter == 'breach_sla' and type_filter == 'change':
-        return []
+    """Daftar tiket On Progress / Breach SLA, dengan kriteria yang sama seperti tabel 201-203.
 
-    category_expr = """CASE
-                WHEN t.department_id = 279 AND t.team_id IN (387, 391) THEN 'incident'
-                WHEN t.department_id = 280 THEN 'change'
-                ELSE 'service'
-            END"""
+    FIX 9 Des 2026: sebelumnya fungsi ini query LANGSUNG ke tabel mentah
+    {MSSQL_RAW_PREFIX} (BATII.TOSCHAT_TICKETS_2026 dkk.) lewat koneksi
+    datamart (MSSQL_CONFIG) - tabel itu TIDAK terjangkau dari koneksi ini
+    (sama seperti kasus 405C/406 sebelumnya -> query gagal dengan
+    "Invalid object name", ditangkap except, hasilnya file download
+    selalu kosong tanpa pesan error). Sekarang query ke tabel materialized
+    [TOSCHAT].[PUSILKI_TOSCHAT_407_DOWNLOAD_TIKET] yang sudah terisi via SSIS.
+
+    FIX 9 Des 2026: pengecualian "Change + Breach SLA selalu kosong" dihapus -
+    breach SLA Change memang dilacak (tabel 203 CHANGE_SUMMARY ada kolom
+    total_breach_sla), jadi tombol download-nya seharusnya bisa berfungsi juga.
+    """
     if status_filter == 'on_progress':
-        status_cond = "t.status NOT IN ('solved','closed')"
+        status_cond = "status NOT IN ('solved','closed')"
     else:
-        status_cond = "t.status IN ('solved','closed') AND ISNULL(s.is_breached, 0) = 1"
+        status_cond = "status IN ('solved','closed') AND ISNULL(is_breached, 0) = 1"
 
     sql = f"""
-        WITH SLA_PER_TICKET AS (
-            SELECT ticket_id,
-                   MAX(CASE WHEN ISNULL(breached, 0) = 1 THEN 1 ELSE 0 END) AS is_breached,
-                   MAX(consumed_seconds) AS consumed_seconds
-            FROM {MSSQL_RAW_PREFIX}.[TOSCHAT_TICKET_SLA_SEGMENTS_2026]
-            GROUP BY ticket_id
-        )
-        SELECT t.ticket_id, t.created_at, t.status, t.ticket_source,
-               {category_expr} AS category,
-               d.name AS department_name,
-               COALESCE(NULLIF(u.fullname, ''), NULLIF(u.name, ''), u.username) AS agent_name,
-               s.is_breached, s.consumed_seconds
-        FROM {MSSQL_RAW_PREFIX}.[TOSCHAT_TICKETS_2026] t
-        LEFT JOIN {MSSQL_RAW_PREFIX}.[TOSCHAT_DEPARTMENTS] d ON d.id = t.department_id
-        LEFT JOIN {MSSQL_RAW_PREFIX}.[TOSCHAT_USERS] u ON u.id = t.assigned_to
-        LEFT JOIN SLA_PER_TICKET s ON s.ticket_id = t.ticket_id
-        WHERE t.brand_id = 4
-          AND t.ticket_source <> 'webchat'
-          AND t.created_at >= %s AND t.created_at <= %s
+        SELECT ticket_id, created_at, status, ticket_source,
+               category, department_name, agent_name,
+               is_breached, consumed_seconds
+        FROM [TOSCHAT].[PUSILKI_TOSCHAT_407_DOWNLOAD_TIKET]
+        WHERE created_at >= %s AND created_at <= %s
           AND {status_cond}
-          AND {category_expr} = %s
-        ORDER BY t.created_at DESC
+          AND category = %s
+        ORDER BY created_at DESC
     """
 
     rows = []
@@ -1824,7 +1815,10 @@ def download_tickets():
         if status_filter == 'on_progress':
             query["status"] = {"$regex": "^(?!resolved$).*$", "$options": "i"}
             tickets = list(COLLECTION.find(query))
-        elif status_filter == 'breach_sla' and type_filter != 'change':
+        elif status_filter == 'breach_sla':
+            # FIX 9 Des 2026: sebelumnya Change dikecualikan dari Breach SLA,
+            # padahal breach SLA Change memang dilacak (tabel 203 ada kolom
+            # total_breach_sla-nya) - jadi pengecualian ini dihapus.
             query["status_sla"] = {"$ne": "ok"}
             tickets = list(COLLECTION.find(query))
 

@@ -632,6 +632,14 @@
     if(charts.trend) { charts.trend.destroy(); charts.trend = null; }
     const c = getColors();
 
+    // Helper untuk label yang eksplisit menampilkan jenis agregasi
+    const getMetricLabel = (name, type, aggregation) => {
+        let base = type === 'breach' ? 'SLA Breach' : 'Jumlah Tiket';
+        if (aggregation === 'avg') return `${name} - Rata-rata ${base}`;
+        if (aggregation === 'median') return `${name} - Median ${base}`;
+        return `${name} - ${base}`;
+    };
+
     if(mode === 'overall') {
         const svcData = getTrendData(realData.service, range, dataType, agg);
         const incData = getTrendData(realData.incident, range, dataType, agg);
@@ -642,9 +650,9 @@
             data: {
                 labels: svcData.labels,
                 datasets: [
-                    { label: 'Service', data: svcData.values, borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 },
-                    { label: 'Incident', data: incData.values, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 },
-                    { label: 'Change', data: chgData.values, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 }
+                    { label: getMetricLabel('Service', dataType, agg), data: svcData.values, borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 },
+                    { label: getMetricLabel('Incident', dataType, agg), data: incData.values, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 },
+                    { label: getMetricLabel('Change', dataType, agg), data: chgData.values, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.15)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 0 }
                 ]
             },
             options: {
@@ -654,7 +662,13 @@
                     tooltip: { 
                         backgroundColor:'rgba(15,23,42,0.95)', titleColor:'#fff', bodyColor:'#fff', 
                         borderColor:'rgba(255,255,255,0.2)', borderWidth:1, padding:10, cornerRadius:6,
-                        callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatID(ctx.parsed.y)} tiket` }
+                        callbacks: { 
+                            label: (ctx) => {
+                                let val = formatID(ctx.parsed.y);
+                                let suffix = agg === 'avg' ? ' (Rata-rata)' : (agg === 'median' ? ' (Median)' : '');
+                                return `${ctx.dataset.label}: ${val}${suffix}`;
+                            }
+                        }
                     } 
                 },
                 scales: { 
@@ -693,53 +707,30 @@
             if (hasGranularData) {
                 trendData = getTrendData(subData, range, dataType, agg);
                 
-                // Fallback jika user memilih Rata-rata/Median untuk sub-layanan (data mungkin belum tersedia di backend)
-                if ((agg === 'avg' || agg === 'median') && (!trendData.values || trendData.values.length === 0 || trendData.values.every(v => v === 0))) {
-                    const ctx = canvas.getContext('2d');
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    ctx.fillStyle = c.text;
-                    ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    const centerX = canvas.width / 2;
-                    const centerY = canvas.height / 2;
-                    ctx.fillText(`📊 Ringkasan: ${subTicket}`, centerX, centerY - 40);
-                    ctx.font = '14px "Segoe UI", system-ui, sans-serif';
-                    ctx.fillText(`Total Tiket: ${formatID(subData.total || 0)}`, centerX, centerY);
-                    ctx.fillStyle = c.text;
-                    ctx.font = 'italic 12px "Segoe UI", system-ui, sans-serif';
-                    ctx.fillText('⚠️ Agregasi Rata-rata/Median per sub-layanan', centerX, centerY + 40);
-                    ctx.fillText('hanya tersedia untuk Mode "Keseluruhan"', centerX, centerY + 60);
-                    document.getElementById('trend-legend').innerHTML = `<div class="legend-item" style="color: var(--muted); font-size: 0.75rem;">ℹ️ Gunakan Mode "Keseluruhan" untuk melihat tren agregasi</div>`;
-                    return;
-                }
+                // ✨ PERBAIKAN: Hapus fallback teks kustom. 
+                // Biarkan Chart.js merender nilai 0 secara alami (grafik rata/kosong), 
+                // sehingga tampilannya 100% selaras dengan mode "Total" saat bernilai 0.
+                
+                // Opsional: Log untuk debugging jika diperlukan
+                // console.log(`[DEBUG] Sub: ${subTicket}, Agg: ${agg}, Range: ${range}, Values:`, trendData.values);
             } else {
-                // Fallback jika benar-benar tidak ada data granular
-                const ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.fillStyle = c.text;
-                ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                const centerX = canvas.width / 2;
-                const centerY = canvas.height / 2;
-                ctx.fillText(`📊 Ringkasan: ${subTicket}`, centerX, centerY - 40);
-                ctx.font = '14px "Segoe UI", system-ui, sans-serif';
-                ctx.fillText(`Total Tiket: ${formatID(subData.total || 0)}`, centerX, centerY);
-                ctx.fillStyle = c.text;
-                ctx.font = 'italic 12px "Segoe UI", system-ui, sans-serif';
-                ctx.fillText('⚠️ Tren waktu per sub-layanan tidak tersedia', centerX, centerY + 40);
-                document.getElementById('trend-legend').innerHTML = `<div class="legend-item" style="color: var(--muted); font-size: 0.75rem;">ℹ️ Gunakan Mode "Keseluruhan" untuk melihat tren per Jenis Tiket</div>`;
+                // Fallback hanya jika benar-benar tidak ada struktur data granular sama sekali
+                charts.trend = new Chart(canvas, {
+                    type: 'bar', data: { labels: ['Tidak ada data granular'], datasets: [{ data: [0], backgroundColor: '#cbd5e1' }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+                document.getElementById('trend-legend').innerHTML = `<div class="legend-item" style="color: var(--muted); font-size: 0.75rem;">ℹ️ Data granular tidak tersedia untuk ${subTicket}</div>`;
                 return;
             }
         }
         
+        // Render chart (baik itu Total, Rata-rata, atau Median, semuanya akan lewat sini)
         charts.trend = new Chart(canvas, {
             type: 'bar',
             data: {
                 labels: trendData.labels,
                 datasets: [{
-                    label: `${displayName} - ${dataType === 'breach' ? 'SLA Breach' : 'Jumlah Tiket'}`,
+                    label: getMetricLabel(displayName, dataType, agg),
                     data: trendData.values,
                     backgroundColor: dataType === 'breach' ? '#ef4444' : '#60a5fa',
                     borderRadius: 3, borderSkipped: false
@@ -752,7 +743,13 @@
                     tooltip: { 
                         backgroundColor:'rgba(15,23,42,0.95)', titleColor:'#fff', bodyColor:'#fff', 
                         borderColor:'rgba(255,255,255,0.2)', borderWidth:1, padding:10, cornerRadius:6, 
-                        callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatID(ctx.parsed.y)} tiket` } 
+                        callbacks: { 
+                            label: (ctx) => {
+                                let val = formatID(ctx.parsed.y);
+                                let suffix = agg === 'avg' ? ' (Rata-rata)' : (agg === 'median' ? ' (Median)' : '');
+                                return `${ctx.dataset.label}: ${val}${suffix}`;
+                            }
+                        }
                     } 
                 },
                 scales: { 
@@ -761,11 +758,11 @@
                 }
             }
         });
+        
         const typeNameLabel = { service:'Service', incident:'Incident', change:'Change' }[ticketType] || 'Tiket';
         document.getElementById('trend-legend').innerHTML = `<div class="legend-item"><div class="legend-dot" style="background:${dataType==='breach'?'#ef4444':'#60a5fa'}"></div>${displayName} (${typeNameLabel})</div>`;
     }
   }
-
   function toggleDetailControls(show) {
     document.getElementById('ctrl-ticket-type').classList.toggle('ctrl-hidden', !show);
     document.getElementById('ctrl-sub-ticket').classList.toggle('ctrl-hidden', !show);
