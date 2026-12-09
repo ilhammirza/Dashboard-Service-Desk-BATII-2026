@@ -650,8 +650,14 @@
   }
 
   function updatePeriodSummary() {
-    const totalTicket = agents.reduce((sum, a) => sum + (a.ticketAssigned || 0), 0);
-    const totalChat = agents.reduce((sum, a) => sum + (a.chatAssigned || 0), 0);
+    // FIX 9 Des 2026: sebelumnya badge total ini pakai ticketAssigned/chatAssigned
+    // (semua tiket/chat yg MASUK), sedangkan kolom tabel Ranking Agent yang dibandingkan
+    // user adalah "Resolved"/"Completed" (ticketResolved/chatCompleted) - keduanya metrik
+    // berbeda sehingga totalnya wajar beda kalau dijumlah manual. Disamakan ke
+    // ticketResolved/chatCompleted supaya total di badge SELALU konsisten dengan jumlah
+    // manual kolom "Resolved"/"Completed" di tabel, berapapun rentang tanggalnya.
+    const totalTicket = agents.reduce((sum, a) => sum + (a.ticketResolved || 0), 0);
+    const totalChat = agents.reduce((sum, a) => sum + (a.chatCompleted || 0), 0);
     document.getElementById('period-total-ticket').textContent = formatID(totalTicket);
     document.getElementById('period-total-chat').textContent = formatID(totalChat);
   }
